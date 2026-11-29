@@ -242,3 +242,4 @@ td.nowrap { white-space: nowrap; }
 .sup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .3rem 1rem; padding: .2rem .9rem .8rem; }
 .sup-grid label { display: flex; gap: .5rem; align-items: flex-start; font-size: .85rem; cursor: pointer; }
 .sup-grid input { accent-color: #c9a84c; margin-top: .15rem; }
+.oneoff-badge { display: inline-block; font-size: .65rem; letter-spacing: 1px; text-transform: uppercase; border: 1px solid var(--gold); color: var(--gold); padding: 0 .35rem; margin-left: .3rem; vertical-align: middle; }

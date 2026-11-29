@@ -108,7 +108,7 @@
 
   window.GHSlideEditor = {
     open: function (o) {
-      var sb = o.sb, app = o.app, esc = o.esc, slide = o.slide, bucket = o.bucket, cr = o.create || null, heading = cr ? "Create slide" : "Edit slide";
+      var sb = o.sb, app = o.app, esc = o.esc, slide = o.slide, bucket = o.bucket, cr = o.create || null, heading = cr ? (cr.proposalId ? "Create one-off slide" : "Create slide") : "Edit slide";
       app.innerHTML = '<div class="pagehead"><div><a href="' + esc(o.back) + '" class="small">&larr; Back</a><h1>' + heading + '</h1></div></div><p class="muted">Loading&hellip;</p>';
       var st = null, canvas, timer, picks = [];
       if (cr) {
@@ -137,17 +137,18 @@
       }
       function draw(k) {
         var isDiv = st.type === "divider";
-        var catSel = cr ? '<label class="field">Slide category<select id="seCat"><option value="">No category</option>' + (cr.cats || []).map(function (c) { return "<option" + (c === st.category ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label>" : "";
+        var oneOff = !!(cr && cr.proposalId) || !!(slide && slide.proposal_id);
+        var catSel = cr && !cr.proposalId ? '<label class="field">Slide category<select id="seCat"><option value="">No category</option>' + (cr.cats || []).map(function (c) { return "<option" + (c === st.category ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label>" : "";
         var pickRow = cr && picks.length && !isDiv ? '<div class="se-picks"><span class="hint">Tap one of this act&rsquo;s photos to put it in the next empty spot</span><div>' +
           picks.map(function (u, i) { return '<button type="button" data-pick-photo="' + i + '"><img src="' + esc(u) + '" alt=""></button>'; }).join("") + "</div></div>" : "";
-        app.innerHTML = '<div class="pagehead"><div><a href="' + esc(o.back) + '" class="small">&larr; Back</a><h1>' + heading + '</h1>' + (cr && cr.artistName ? '<p class="muted">For ' + esc(cr.artistName) + "</p>" : "") + "</div>" +
+        app.innerHTML = '<div class="pagehead"><div><a href="' + esc(o.back) + '" class="small">&larr; Back</a><h1>' + heading + '</h1>' + (cr && cr.artistName ? '<p class="muted">For ' + esc(cr.artistName) + "</p>" : "") + (cr && cr.proposalId ? '<p class="muted">Saved in this proposal only, for tailored decor and similar. It won&rsquo;t appear in your slide library.</p>' : "") + "</div>" +
           '<div class="toolbar"><a class="btn" href="' + esc(o.back) + '">Cancel</a><button class="btn primary" type="button" id="seSave">' + (cr ? "Create slide" : "Save slide") + "</button></div></div>" +
           '<div class="se-wrap"><div class="se-preview"><canvas id="seCanvas" width="' + W + '" height="' + H + '"></canvas><p class="note" id="seFit"></p></div>' +
           '<div class="se-form panel">' +
           '<label class="field">Slide type<select id="seType"><option value="artist"' + (isDiv ? "" : " selected") + '>Act slide (photos, name and bio)</option><option value="divider"' + (isDiv ? " selected" : "") + ">Section title (logo and heading)</option></select></label>" +
           catSel +
-          '<label class="field">' + (isDiv ? "Heading" : "Name") + '<input type="text" id="seTitle" value="' + esc(st.title) + '"></label>' +
-          (isDiv ? "" : '<label class="field">Bio <span class="hint">About 60 to 90 words fits best</span><textarea id="seBio" rows="8">' + esc(st.bio) + "</textarea></label>" +
+          '<label class="field">' + (isDiv ? "Heading" : oneOff ? "Title" : "Name") + '<input type="text" id="seTitle" value="' + esc(st.title) + '"></label>' +
+          (isDiv ? "" : '<label class="field">' + (oneOff ? "Description" : "Bio") + ' <span class="hint">About 60 to 90 words fits best</span><textarea id="seBio" rows="8">' + esc(st.bio) + "</textarea></label>" +
             pickRow + slot(0) + slot(1) + slot(2)) + "</div></div>";
         canvas = document.getElementById("seCanvas");
         var paint = function () { var res = render(canvas, st, k); var f = document.getElementById("seFit"); if (f) f.textContent = res && !res.fits ? "The bio is a little long, so some text may sit close to the bottom. Try shortening it." : ""; };
@@ -199,7 +200,7 @@
       }
       function create(btn) {
         var isDiv = st.type === "divider";
-        if (!st.title.trim()) { o.toast(isDiv ? "Add a heading first." : "Add the act's name first.", true); return; }
+        if (!st.title.trim()) { o.toast(isDiv ? "Add a heading first." : cr.proposalId ? "Add a title first." : "Add the act's name first.", true); return; }
         if (!isDiv && !st.photos.some(Boolean)) { o.toast("Add at least one photo first.", true); return; }
         btn.disabled = true; btn.textContent = "Creating...";
         var stamp = Date.now().toString(36), key = "new-" + stamp + Math.random().toString(36).slice(2, 7), path = key + ".jpg";
@@ -211,15 +212,24 @@
             if (st.category) q = q.eq("category", st.category);
             return q.then(function (r) { return ((r.data && r.data[0] && r.data[0].sort_order) || 0) + 1; });
           }).then(function (order) {
-            var row = { title: st.title.trim(), category: st.category || null, artist_id: cr.artist_id || null, sort_order: order, path: path,
+            var row = { title: st.title.trim(), category: cr.proposalId ? null : (st.category || null), artist_id: cr.artist_id || null, sort_order: cr.proposalId ? 0 : order, path: path,
               url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl,
               design: { v: 1, type: st.type, title: st.title, bio: st.bio, photos: photos.filter(function () { return true; }), origin: path } };
-            return sb.from("slides").insert(row).then(function (r) {
+            if (cr.proposalId) row.proposal_id = cr.proposalId;
+            return sb.from("slides").insert(row).select("id").single().then(function (r) {
               if (r.error && /design/.test(r.error.message || "")) throw new Error("Run the slide-editor SQL in Supabase first, then try again.");
+              if (r.error && /proposal_id/.test(r.error.message || "")) throw new Error("Run the add-one-off-slides SQL in Supabase first, then try again.");
               return o.must(r);
+            }).then(function (created) {
+              if (!cr.proposalId) return null;
+              // Put the one-off slide at the end of its proposal.
+              return sb.from("proposal_slides").select("position").eq("proposal_id", cr.proposalId).order("position", { ascending: false }).limit(1).then(function (r) {
+                var pos = r.data && r.data[0] ? r.data[0].position + 1 : 0;
+                return sb.from("proposal_slides").insert({ proposal_id: cr.proposalId, slide_id: created.id, position: pos }).then(o.must);
+              });
             });
           });
-        }).then(function () { o.toast("Slide created"); location.hash = o.back; })
+        }).then(function () { o.toast(cr.proposalId ? "One-off slide added to this proposal" : "Slide created"); location.hash = o.back; })
           .catch(function (err) { o.fail(err); btn.disabled = false; btn.textContent = "Create slide"; });
       }
 

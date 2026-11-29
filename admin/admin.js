@@ -960,9 +960,11 @@
     app.appendChild(bar);
     fillProposalSelect($(".asTarget", bar), slideState.target);
     function load() {
-      var q = function (cols) { return sb.from("slides").select(cols).eq("artist_id", artistId).order("sort_order").order("created_at"); };
+      return hasPropCol().then(function (hp) {
+      var q = function (cols) { return libOnly(sb.from("slides").select(cols).eq("artist_id", artistId), hp).order("sort_order").order("created_at"); };
       return q("id,title,url,path,sort_order,video_url").then(function (r) { return noVideoCol(r.error) ? q("id,title,url,path,sort_order") : r; })
         .then(function (r) { if (r.error) throw r.error; list = r.data; draw(); });
+      });
     }
     function draw() {
       var g = $("#asGrid"); if (!g) return;
@@ -1056,10 +1058,12 @@
       '<button class="btn primary" type="button" id="selAdd">Add to proposal</button><button class="btn" type="button" id="selClear">Clear</button></div>';
     var all = [];
     function load() {
-      var q = function (cols) { return sb.from("slides").select(cols).order("sort_order").order("created_at").range(0, 4999); };
+      return hasPropCol().then(function (hp) {
+      var q = function (cols) { return libOnly(sb.from("slides").select(cols), hp).order("sort_order").order("created_at").range(0, 4999); };
       return q("id,title,category,url,path,sort_order,created_at,artist_id,video_url,artists(name,slug)")
         .then(function (r) { return noVideoCol(r.error) ? q("id,title,category,url,path,sort_order,created_at,artist_id,artists(name,slug)") : r; })
         .then(function (r) { if (r.error) throw r.error; all = r.data; draw(); });
+      });
     }
     function draw() {
       var ql = slideState.q.toLowerCase();
@@ -1181,7 +1185,8 @@
   function viewSlideEdit(id) {
     var back = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || "#/slides";
     var q = function (cols) { return sb.from("slides").select(cols).eq("id", id).maybeSingle(); };
-    q("id,title,url,path,category,artist_id,design").then(function (r) { return r.error && /design/.test(r.error.message || "") ? q("id,title,url,path,category,artist_id") : r; })
+    hasPropCol().then(function (hp) { return q("id,title,url,path,category,artist_id,design" + (hp ? ",proposal_id" : "")); })
+      .then(function (r) { return r.error && /design/.test(r.error.message || "") ? q("id,title,url,path,category,artist_id") : r; })
       .then(function (r) {
         if (r.error) throw r.error;
         if (!r.data) { toast("Slide not found", true); location.hash = back; return; }
@@ -1189,11 +1194,18 @@
       }).catch(fail);
   }
 
+  // One-off (proposal-only) slides: hidden from the library once the proposal_id column exists.
+  var propColCheck = null;
+  function hasPropCol() { if (!propColCheck) propColCheck = sb.from("slides").select("proposal_id").limit(1).then(function (r) { return !r.error; }); return propColCheck; }
+  function libOnly(q, has) { return has ? q.is("proposal_id", null) : q; }
+
   var ART_TO_SLIDE_CAT = { djs: "DJs", singers: "Singers", bands: "Live Bands", instrumental: "Instrumentalists", specialist: "Specialist Acts", dancers: "Dancers",
     mcs: "Emcees", hostesses: "Hostesses & Promo Staff", magicians: "Magicians", kids: "Children's", ramadan: "Ramadan & Arabic" };
   function viewSlideCreate(artistId) {
     var back = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || (artistId ? "#/artists/" + artistId : "#/slides");
     var open = function (cr) { cr.cats = SLIDE_CATS; GHSlideEditor.open({ sb: sb, app: app, esc: esc, slide: null, create: cr, bucket: SLIDE_BUCKET, back: back, toast: toast, fail: fail, must: must }); };
+    var forProp = new URLSearchParams(location.hash.split("?")[1] || "").get("proposal");
+    if (forProp) { back = "#/proposals/" + forProp; open({ proposalId: forProp, category: "" }); return; }
     if (!artistId) { open({ category: slideState.cat || "" }); return; }
     Promise.all([sb.from("artists").select("id,name,category,subgroup,bio").eq("id", artistId).maybeSingle(),
       sb.from("artist_photos").select("url").eq("artist_id", artistId).order("position")]).then(function (r) {
@@ -1257,10 +1269,14 @@
   function viewProposal(id, keepY) {
     var hasPrice = true;
     app.innerHTML = '<p class="muted center">Loading&hellip;</p>';
+    hasPropCol().then(function (hp) { viewProposalInner(id, keepY, hp); });
+  }
+  function viewProposalInner(id, keepY, hp) {
+    var hasPrice = true, sc = hp ? "id,title,url,path,category,video_url,proposal_id" : "id,title,url,category,video_url";
     Promise.all([
       sb.from("proposals").select("*").eq("id", id).maybeSingle(),
-      sb.from("proposal_slides").select("slide_id,position,price,slides(id,title,url,category,video_url)").eq("proposal_id", id).order("position")
-        .then(function (r) { if (noPriceCol(r.error)) { hasPrice = false; return sb.from("proposal_slides").select("slide_id,position,slides(id,title,url,category,video_url)").eq("proposal_id", id).order("position"); } return r; })
+      sb.from("proposal_slides").select("slide_id,position,price,slides(" + sc + ")").eq("proposal_id", id).order("position")
+        .then(function (r) { if (noPriceCol(r.error)) { hasPrice = false; return sb.from("proposal_slides").select("slide_id,position,slides(" + sc + ")").eq("proposal_id", id).order("position"); } return r; })
         .then(function (r) { return noVideoCol(r.error) ? sb.from("proposal_slides").select("slide_id,position,slides(id,title,url,category)").eq("proposal_id", id).order("position") : r; })
     ]).then(function (res) {
       if (res[0].error) return fail(res[0].error);
@@ -1271,7 +1287,7 @@
       var link = location.origin + "/proposal.html?t=" + p.share_token;
       var restoreY = function () { if (keepY != null) window.scrollTo(0, keepY); };
       app.innerHTML = '<div class="pagehead"><div><a href="#/proposals" class="small">&larr; All proposals</a><h1>' + esc(p.title) + "</h1></div>" +
-        '<div class="toolbar"><button class="btn" type="button" id="prStd" title="Adds your Cover & Intro slides at the start and Closing slides at the end">+ Opening &amp; thank you pages</button><a class="btn" href="#/slides?add=' + p.id + '">+ Add slides</a><button class="btn primary" type="button" id="pdfBtn">Download PDF</button></div></div>' +
+        '<div class="toolbar"><a class="btn" href="#/slides/new?proposal=' + p.id + '" title="A slide made just for this proposal, e.g. tailored decor. It is not saved to your slide library.">+ One-off slide</a><button class="btn" type="button" id="prStd" title="Adds your Cover & Intro slides at the start and Closing slides at the end">+ Opening &amp; thank you pages</button><a class="btn" href="#/slides?add=' + p.id + '">+ Add slides</a><button class="btn primary" type="button" id="pdfBtn">Download PDF</button></div></div>' +
         '<section class="panel"><div class="grid3">' +
         '<label class="field">Proposal name<input type="text" id="prTitle" value="' + esc(p.title) + '"></label>' +
         '<label class="field">Client<input type="text" id="prClient" value="' + esc(p.client || "") + '"></label>' +
@@ -1287,7 +1303,7 @@
         (items.length ? '<p class="note">Prices appear only on this proposal, its client link and its PDF. Add up to three per slide. The left box says what each price is for (Solo, Duo, Trio, Band of 5&hellip;) and shows next to the price. Add a short note underneath for set times and so on. Leave them empty to show nothing.</p>' : "") +
         (items.length ? '<div class="slide-grid order' + (propCompact ? " compact-order" : "") + '" id="prSlides">' + items.map(function (x, i) {
           return '<div class="slide" data-card="' + i + '"><label class="num" title="Type a number to move this slide there"><input type="number" min="1" max="' + items.length + '" value="' + (i + 1) + '" data-pos="' + i + '" aria-label="Position"></label>' +
-            '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + "</span>" +
+            '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + (x.proposal_id ? ' <span class="oneoff-badge" title="Only in this proposal">One-off</span> <a class="small" href="#/slides/edit/' + x.id + "?back=" + encodeURIComponent("#/proposals/" + id) + '">Edit</a>' : "") + "</span>" +
             priceFields(x._price, i) +
             '<span class="tools"><button type="button" data-mv="-1" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ' title="Move earlier">&larr;</button>' +
             '<button type="button" data-mv="1" data-i="' + i + '"' + (i === items.length - 1 ? " disabled" : "") + ' title="Move later">&rarr;</button>' +
@@ -1327,7 +1343,7 @@
       }
       $("#prStd").addEventListener("click", function (e) {
         var btn = e.target; btn.disabled = true;
-        sb.from("slides").select("id,title,url,category,video_url,sort_order").in("category", ["Cover & Intro", "Closing"]).order("sort_order").then(must).then(function (std) {
+        hasPropCol().then(function (hp) { return libOnly(sb.from("slides").select("id,title,url,category,video_url,sort_order").in("category", ["Cover & Intro", "Closing"]), hp).order("sort_order").then(must); }).then(function (std) {
           var have = {}; items.forEach(function (x) { have[x.id] = 1; });
           var open = std.filter(function (s) { return s.category === "Cover & Intro" && !have[s.id]; }),
               close = std.filter(function (s) { return s.category === "Closing" && !have[s.id]; });
@@ -1364,8 +1380,16 @@
       if (grid) grid.addEventListener("click", function (e) {
         var b = e.target.closest("button"); if (!b || b.disabled || busy) return;
         if (b.hasAttribute("data-rm")) {
+          var gone = items[+b.getAttribute("data-rm")];
+          if (gone.proposal_id && !confirm("This is a one-off slide. Removing it deletes it for good. Continue?")) return;
           busy = true; items.splice(+b.getAttribute("data-rm"), 1); var y = window.scrollY;
-          saveOrder().then(function () { viewProposal(id, y); }).catch(fail);
+          saveOrder().then(function () {
+            if (!gone.proposal_id) return null;
+            return sb.from("slides").select("design").eq("id", gone.id).maybeSingle().then(function (d) {
+              var files = [gone.path].concat(((d.data && d.data.design && d.data.design.photos) || []).map(function (ph) { var m = /\/slides\/(src\/[^?]+)/.exec(ph && ph.url || ""); return m && m[1]; })).filter(Boolean);
+              return sb.from("slides").delete().eq("id", gone.id).then(must).then(function () { if (files.length) sb.storage.from(SLIDE_BUCKET).remove(files); });
+            });
+          }).then(function () { viewProposal(id, y); }).catch(fail);
         } else if (b.hasAttribute("data-mv")) { var from = +b.getAttribute("data-i"); moveTo(from, from + +b.getAttribute("data-mv")); }
       });
       if (grid) grid.addEventListener("change", function (e) {
