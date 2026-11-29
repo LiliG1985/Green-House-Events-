@@ -396,3 +396,5 @@ create policy "admins manage suppliers" on public.suppliers for all
 -- appear in the slide library. Deleting the proposal deletes its one-off slides too.
 alter table public.slides add column if not exists proposal_id uuid references public.proposals (id) on delete cascade;
 create index if not exists slides_proposal_id_idx on public.slides (proposal_id);
+-- Records when the WhatsApp welcome was sent to an approved applicant.
+alter table public.applications add column if not exists welcomed_at timestamptz;

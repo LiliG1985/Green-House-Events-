@@ -266,3 +266,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   table.list { display: block; overflow-x: auto; }
   .welcome-box .btn { display: block; text-align: center; width: 100%; }
 }
+.pill.welcomed { color: var(--ok); border-color: var(--ok); }
+.pill.unwelcomed { color: var(--gold); border-color: rgba(201,168,76,.6); }
+.welcome-status { margin: .7rem 0 0; font-size: .85rem; color: var(--muted); }
+.welcome-status a { color: var(--gold); }

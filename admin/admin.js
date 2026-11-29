@@ -434,7 +434,9 @@
     app.innerHTML = '<div class="pagehead"><div><h1>Applications</h1><p class="muted">Performers, freelance event crew and suppliers who applied through the Join Our Roster page. Crew and suppliers stay private and are never added to the website.</p></div>' +
       '<select id="appType" style="max-width:240px">' + opt("", "Everyone") + opt("performer", "Performers only") + opt("crew", "Event crew only") + opt("supplier", "Suppliers only") + "</select></div>" +
       '<div class="tabs" id="appTabs"></div><div class="toolbar"><input type="text" id="appQ" placeholder="Search name, company, service or area, e.g. balloons" value="' + esc(appQ) + '"></div><div id="appList"><p class="muted">Loading&hellip;</p></div>';
-    sb.from("applications").select("id,created_at,status,full_name,act_name,category,based_in,photos,applicant_type,company,service_type,skills").order("created_at", { ascending: false }).range(0, 4999)
+    var appCols = "id,created_at,status,full_name,act_name,category,based_in,photos,applicant_type,company,service_type,skills";
+    sb.from("applications").select(appCols + ",welcomed_at").order("created_at", { ascending: false }).range(0, 4999)
+      .then(function (r) { return r.error && /welcomed_at/.test(r.error.message || "") ? sb.from("applications").select(appCols).order("created_at", { ascending: false }).range(0, 4999) : r; })
       .then(function (r) {
         if (r.error) return fail(r.error);
         var everything = r.data, all, counts;
@@ -455,7 +457,8 @@
             return '<a class="card" href="#/applications/' + x.id + '"><div class="noimg" data-thumb="' + esc((x.photos && x.photos[0]) || "") + '">' + (x.photos && x.photos.length ? "" : "No photo") + "</div>" +
               "<div><h3>" + esc(x.applicant_type === "supplier" ? (x.company || x.full_name) : (x.act_name || x.full_name)) + '</h3><div class="sub">' +
               (x.applicant_type === "supplier" ? "Supplier &middot; " + esc(shortList(x.service_type)) : x.applicant_type === "crew" ? "Event crew &middot; " + esc(x.service_type || "") : esc(x.category || "")) + (x.based_in ? " &middot; " + esc(x.based_in) : "") + "</div>" +
-              '<div class="sub">' + fmtDate(x.created_at) + '</div><span class="pill ' + x.status + '">' + x.status + "</span></div></a>";
+              '<div class="sub">' + fmtDate(x.created_at) + '</div><span class="pill ' + x.status + '">' + x.status + "</span>" +
+              (x.welcomed_at ? ' <span class="pill welcomed" title="WhatsApp welcome sent ' + fmtDate(x.welcomed_at) + '">&#10003; Welcomed</span>' : x.status === "approved" ? ' <span class="pill unwelcomed">Welcome not sent</span>' : "") + "</div></a>";
           }).join("") + "</div>";
           loadThumbs();
         }
@@ -497,7 +500,8 @@
         ["Instagram", x.social], ["Website", x.website], ["Portfolio", x.portfolio_link], ["Applied", fmtDate(x.created_at)]]).filter(function (f) { return !(isSup && /Skills \/ genres|Languages/.test(f[0])); });
       var linkedin = x.linkedin && !/^https?:/i.test(x.linkedin) ? "https://" + x.linkedin.replace(/^\/+/, "") : x.linkedin;
       facts = facts.map(function (f) { return f[0] === "LinkedIn" ? [f[0], linkedin] : f; });
-      app.innerHTML = '<div class="pagehead"><div><a href="#/applications" class="small">&larr; All applications</a><h1>' + esc(isSup ? (x.company || x.full_name) : (x.act_name || x.full_name)) + '</h1><span class="pill ' + x.status + '">' + x.status + "</span>" + (isSup ? ' <span class="pill hidden">Supplier</span>' : isCrew ? ' <span class="pill hidden">Event crew</span>' : "") + "</div>" +
+      app.innerHTML = '<div class="pagehead"><div><a href="#/applications" class="small">&larr; All applications</a><h1>' + esc(isSup ? (x.company || x.full_name) : (x.act_name || x.full_name)) + '</h1><span class="pill ' + x.status + '">' + x.status + "</span>" + (isSup ? ' <span class="pill hidden">Supplier</span>' : isCrew ? ' <span class="pill hidden">Event crew</span>' : "") +
+        (x.welcomed_at ? ' <span class="pill welcomed">&#10003; Welcome sent ' + fmtDate(x.welcomed_at) + "</span>" : "") + "</div>" +
         '<div class="toolbar">' + (x.cv_path ? '<button class="btn primary" type="button" id="cvBtn">Open CV</button>' : "") + (isPrivate ? '<span id="crewLinkSlot"></span>' : "") + (isPrivate ? '<span class="muted small">' + (isCrew ? "Crew" : "Suppliers") + ' stay private in the dashboard and are never added to the website.</span>'
           : x.artist_id ? '<a class="btn primary" href="#/artists/' + x.artist_id + '">Open artist profile</a>' : '<button class="btn primary" id="convertBtn" type="button">Create artist profile</button>') + "</div></div>" +
         '<section class="panel"><h2>Photos</h2><div class="photos" id="appPhotos">' + (x.photos && x.photos.length ? '<p class="muted">Loading photos&hellip;</p>' : '<p class="muted">No ' + (isCrew ? "photo" : "photos") + " sent.</p>") + "</div></section>" +
@@ -510,7 +514,8 @@
         '</select></label><span></span><label class="field span2">Internal notes<textarea id="apNotes">' + esc(x.admin_notes || "") + "</textarea></label></div>" +
         '<div class="welcome-box" id="welcomeBox"' + (x.status === "approved" ? "" : " hidden") + '><h3>Welcome message</h3>' +
         (waNumber(x.phone) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(x.phone) + '. You can edit it first.</p>' +
-          '<textarea id="welcomeText" rows="4">' + esc(welcomeText(x)) + '</textarea><a class="btn primary" id="welcomeBtn" href="#" target="_blank" rel="noopener">Send welcome on WhatsApp</a>'
+          '<textarea id="welcomeText" rows="4">' + esc(welcomeText(x)) + '</textarea><a class="btn primary" id="welcomeBtn" href="#" target="_blank" rel="noopener">' + (x.welcomed_at ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
+          '<p class="welcome-status" id="welcomeStatus">' + (x.welcomed_at ? "&#10003; Introduction made: welcome sent on " + fmtDate(x.welcomed_at) + ' &middot; <a href="#" id="welcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="welcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
           : '<p class="muted small">There&rsquo;s no valid phone number on this application, so WhatsApp can&rsquo;t be opened.</p>') + "</div></section>" +
         '<div class="actions"><button class="btn primary" type="button" id="apSave">Save review</button><span class="spacer"></span><button class="btn danger" type="button" id="apDelete">Delete application</button></div>';
 
@@ -534,10 +539,20 @@
       if ($("#cvBtn")) $("#cvBtn").addEventListener("click", openCv);
       if ($("#cvLink")) $("#cvLink").addEventListener("click", openCv);
       var wb = $("#welcomeBtn");
+      var markWelcome = function (on) {
+        return sb.from("applications").update({ welcomed_at: on ? new Date().toISOString() : null }).eq("id", id).then(function (r) {
+          if (r.error && /welcomed_at/.test(r.error.message || "")) { toast("Run the add-welcome-sent SQL in Supabase to record this.", true); return false; }
+          must(r); return true;
+        });
+      };
       if (wb) {
         var setWa = function () { wb.href = waLink(x.phone, $("#welcomeText").value); };
         setWa(); $("#welcomeText").addEventListener("input", setWa);
+        // The link opens WhatsApp in a new tab; record the introduction at the same moment.
+        wb.addEventListener("click", function () { markWelcome(true).then(function (ok) { if (ok) { toast("Welcome marked as sent"); setTimeout(function () { viewApplication(id); }, 800); } }).catch(fail); });
       }
+      if ($("#welcomeMark")) $("#welcomeMark").addEventListener("click", function (e) { e.preventDefault(); markWelcome(true).then(function (ok) { if (ok) { toast("Marked as sent"); viewApplication(id); } }).catch(fail); });
+      if ($("#welcomeUndo")) $("#welcomeUndo").addEventListener("click", function (e) { e.preventDefault(); markWelcome(false).then(function (ok) { if (ok) { toast("Marked as not sent"); viewApplication(id); } }).catch(fail); });
       $("#apStatus").addEventListener("change", function (e) { if (e.target.value === "approved") $("#welcomeBox").hidden = false; });
       $("#apSave").addEventListener("click", function () {
         var nowApproved = $("#apStatus").value === "approved" && x.status !== "approved";
