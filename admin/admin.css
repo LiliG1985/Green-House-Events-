@@ -270,3 +270,5 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pill.unwelcomed { color: var(--gold); border-color: rgba(201,168,76,.6); }
 .welcome-status { margin: .7rem 0 0; font-size: .85rem; color: var(--muted); }
 .welcome-status a { color: var(--gold); }
+.slide-grid.order .slide-edit { order: 2; margin: .35rem 0 0; align-self: flex-start; }
+.slide-grid.order.compact-order .slide-edit { display: none; }
