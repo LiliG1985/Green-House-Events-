@@ -26,9 +26,10 @@
   }
 
   // Draw an image to fill a box, cropping around a focus point (fx, fy: 0..1).
-  function fit(g, img, x0, y0, x1, y1, fx, fy) {
+  // z zooms in (1 = fill the box, 2 = twice as close...).
+  function fit(g, img, x0, y0, x1, y1, fx, fy, z) {
     var w = x1 - x0, h = y1 - y0, iw = img.width, ih = img.height;
-    var s = Math.max(w / iw, h / ih), cw = w / s, ch = h / s;
+    var s = Math.max(w / iw, h / ih) * (z || 1), cw = w / s, ch = h / s;
     g.drawImage(img, (iw - cw) * fx, (ih - ch) * fy, cw, ch, x0, y0, w, h);
   }
   function wrapWords(g, text, maxW) {
@@ -62,13 +63,15 @@
       g.beginPath(); g.moveTo((W - tw) / 2, y + 121); g.lineTo((W + tw) / 2, y + 121); g.stroke();
       return;
     }
-    var ph = st.photos.filter(function (p) { return p && p.img; });
-    if (ph[0]) fit(g, ph[0].img, 0, 0, LW, H, ph[0].fx, ph[0].fy);
+    var ph = st.photos.filter(function (p) { return p && p.img; }), boxes = [];
+    var put = function (p, x0, y0, x1, y1) { fit(g, p.img, x0, y0, x1, y1, p.fx, p.fy, p.z); boxes.push({ p: p, x0: x0, y0: y0, x1: x1, y1: y1 }); };
+    if (ph[0]) put(ph[0], 0, 0, LW, H);
     g.fillStyle = "rgb(250,248,244)"; g.fillRect(RX - 4, 0, W - RX + 4, TOP + 5);
     if (ph.length >= 3) {
-      fit(g, ph[1].img, RX, 0, RX + HALF, TOP, ph[1].fx, ph[1].fy);
-      fit(g, ph[2].img, RX + HALF + G, 0, W, TOP, ph[2].fx, ph[2].fy);
-    } else if (ph[1]) fit(g, ph[1].img, RX, 0, W, TOP, ph[1].fx, ph[1].fy);
+      put(ph[1], RX, 0, RX + HALF, TOP);
+      put(ph[2], RX + HALF + G, 0, W, TOP);
+    } else if (ph[1]) put(ph[1], RX, 0, W, TOP);
+    canvas._boxes = boxes;
     // title band, white fading to clear
     var band = g.createLinearGradient(RX, 0, RX + 800, 0);
     band.addColorStop(0, "rgba(255,255,255,0.92)"); band.addColorStop(380 / 800, "rgba(255,255,255,0.92)"); band.addColorStop(1, "rgba(255,255,255,0)");
@@ -121,7 +124,7 @@
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
         st = { type: (d && d.type) || (txt && txt.type) || "artist", title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [] };
-        var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, cut: !!p.cut }; }) : null; })
+        var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
         return Promise.all(photoLoads).then(function (ps) { st.photos = ps.concat([null, null, null]).slice(0, 3); draw(k); });
       }).catch(function (e) { o.fail(e); location.hash = o.back; });
@@ -131,9 +134,10 @@
         return '<div class="se-slot" data-slot="' + i + '"><div class="se-slot-head"><strong>' + label + "</strong>" +
           '<label class="btn small">' + (p ? "Replace" : "Add photo") + '<input type="file" accept="image/*" hidden data-file="' + i + '"></label>' +
           (p ? '<button type="button" class="linkbtn del" data-remove="' + i + '">Remove</button>' : "") + "</div>" +
-          (p && p.cut ? '<p class="note">Already cut to fit. Replace it to use a new photo and adjust the framing.</p>' : "") +
-          (p && !p.cut ? '<label class="se-range">Left &harr; Right<input type="range" min="0" max="100" value="' + Math.round(p.fx * 100) + '" data-fx="' + i + '"></label>' +
-            '<label class="se-range">Up &harr; Down<input type="range" min="0" max="100" value="' + Math.round(p.fy * 100) + '" data-fy="' + i + '"></label>' : "") + "</div>";
+          (p ? '<label class="se-range">Zoom<input type="range" min="100" max="400" value="' + Math.round((p.z || 1) * 100) + '" data-z="' + i + '"></label>' +
+            '<label class="se-range">Left &harr; Right<input type="range" min="0" max="100" value="' + Math.round(p.fx * 100) + '" data-fx="' + i + '"></label>' +
+            '<label class="se-range">Up &harr; Down<input type="range" min="0" max="100" value="' + Math.round(p.fy * 100) + '" data-fy="' + i + '"></label>' +
+            '<button type="button" class="btn small" data-reset="' + i + '">Reset framing</button>' : "") + "</div>";
       }
       function draw(k) {
         var isDiv = st.type === "divider";
@@ -143,7 +147,7 @@
           picks.map(function (u, i) { return '<button type="button" data-pick-photo="' + i + '"><img src="' + esc(u) + '" alt=""></button>'; }).join("") + "</div></div>" : "";
         app.innerHTML = '<div class="pagehead"><div><a href="' + esc(o.back) + '" class="small">&larr; Back</a><h1>' + heading + '</h1>' + (cr && cr.artistName ? '<p class="muted">For ' + esc(cr.artistName) + "</p>" : "") + (cr && cr.proposalId ? '<p class="muted">Saved in this proposal only, for tailored decor and similar. It won&rsquo;t appear in your slide library.</p>' : "") + "</div>" +
           '<div class="toolbar"><a class="btn" href="' + esc(o.back) + '">Cancel</a><button class="btn primary" type="button" id="seSave">' + (cr ? "Create slide" : "Save slide") + "</button></div></div>" +
-          '<div class="se-wrap"><div class="se-preview"><canvas id="seCanvas" width="' + W + '" height="' + H + '"></canvas><p class="note" id="seFit"></p></div>' +
+          '<div class="se-wrap"><div class="se-preview"><canvas id="seCanvas" width="' + W + '" height="' + H + '"></canvas>' + (isDiv ? "" : '<p class="hint se-howto">Drag a photo on the preview to move it. Scroll over it (or use the Zoom slider) to crop in closer.</p>') + '<p class="note" id="seFit"></p></div>' +
           '<div class="se-form panel">' +
           '<label class="field">Slide type<select id="seType"><option value="artist"' + (isDiv ? "" : " selected") + '>Act slide (photos, name and bio)</option><option value="divider"' + (isDiv ? " selected" : "") + ">Section title (logo and heading)</option></select></label>" +
           catSel +
@@ -157,12 +161,49 @@
         document.getElementById("seType").addEventListener("change", function (e) { st.type = e.target.value; draw(k); });
         document.getElementById("seTitle").addEventListener("input", function (e) { st.title = e.target.value; later(); });
         var bio = document.getElementById("seBio"); if (bio) bio.addEventListener("input", function (e) { st.bio = e.target.value; later(); });
-        app.querySelectorAll("[data-fx],[data-fy]").forEach(function (r) {
+        var syncSliders = function () {
+          st.photos.forEach(function (p, i) {
+            if (!p) return;
+            var a = app.querySelector('[data-fx="' + i + '"]'), b = app.querySelector('[data-fy="' + i + '"]'), c = app.querySelector('[data-z="' + i + '"]');
+            if (a) a.value = Math.round(p.fx * 100); if (b) b.value = Math.round(p.fy * 100); if (c) c.value = Math.round((p.z || 1) * 100);
+          });
+        };
+        app.querySelectorAll("[data-fx],[data-fy],[data-z]").forEach(function (r) {
           r.addEventListener("input", function () {
-            var i = +(r.getAttribute("data-fx") || r.getAttribute("data-fy")), p = st.photos[i];
-            if (r.hasAttribute("data-fx")) p.fx = r.value / 100; else p.fy = r.value / 100; later();
+            var i = +(r.getAttribute("data-fx") || r.getAttribute("data-fy") || r.getAttribute("data-z")), p = st.photos[i];
+            if (r.hasAttribute("data-fx")) p.fx = r.value / 100; else if (r.hasAttribute("data-fy")) p.fy = r.value / 100; else p.z = r.value / 100;
+            p.moved = true; later();
           });
         });
+        app.querySelectorAll("[data-reset]").forEach(function (b) {
+          b.addEventListener("click", function () { var p = st.photos[+b.getAttribute("data-reset")]; p.fx = 0.5; p.fy = 0.5; p.z = 1; p.moved = true; syncSliders(); later(); });
+        });
+        // Drag a photo on the preview to move it; scroll (or pinch) over it to zoom.
+        var boxAt = function (ev) {
+          var r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+          var hit = null; (canvas._boxes || []).forEach(function (b) { if (x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1) hit = b; });
+          return hit;
+        };
+        var drag = null;
+        canvas.addEventListener("pointerdown", function (ev) {
+          var b = boxAt(ev); if (!b) return;
+          drag = { b: b, x: ev.clientX, y: ev.clientY }; canvas.setPointerCapture(ev.pointerId); canvas.classList.add("dragging"); ev.preventDefault();
+        });
+        canvas.addEventListener("pointermove", function (ev) {
+          if (!drag) { canvas.style.cursor = boxAt(ev) ? "grab" : ""; return; }
+          var r = canvas.getBoundingClientRect(), k2 = W / r.width, p = drag.b.p, b = drag.b;
+          var w = b.x1 - b.x0, h = b.y1 - b.y0, iw = p.img.width, ih = p.img.height, s = Math.max(w / iw, h / ih) * (p.z || 1), cw = w / s, ch = h / s;
+          var dx = (ev.clientX - drag.x) * k2, dy = (ev.clientY - drag.y) * k2;
+          if (iw - cw > 0.5) p.fx = Math.min(1, Math.max(0, p.fx - (dx / s) / (iw - cw)));
+          if (ih - ch > 0.5) p.fy = Math.min(1, Math.max(0, p.fy - (dy / s) / (ih - ch)));
+          drag.x = ev.clientX; drag.y = ev.clientY; p.moved = true; syncSliders(); later();
+        });
+        var endDrag = function () { drag = null; canvas.classList.remove("dragging"); };
+        canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+        canvas.addEventListener("wheel", function (ev) {
+          var b = boxAt(ev); if (!b) return; ev.preventDefault();
+          var p = b.p; p.z = Math.min(4, Math.max(1, (p.z || 1) * (ev.deltaY < 0 ? 1.06 : 1 / 1.06))); p.moved = true; syncSliders(); later();
+        }, { passive: false });
         app.querySelectorAll("[data-file]").forEach(function (inp) {
           inp.addEventListener("change", function () {
             var f = inp.files && inp.files[0], i = +inp.getAttribute("data-file"); if (!f) return;
@@ -193,7 +234,7 @@
           return toBlob(p.img, 0.9).then(function (blob) {
             var path = "src/" + key + "-" + stamp + "-" + i + ".jpg";
             return sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(o.must).then(function () {
-              return { url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl, fx: p.fx, fy: p.fy, cut: false };
+              return { url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl, fx: p.fx, fy: p.fy, z: p.z || 1, cut: false };
             });
           });
         }));
@@ -238,12 +279,12 @@
         var stamp = Date.now().toString(36), origin = (slide.design && slide.design.origin) || slide.path || null;
         var uploads = st.type === "divider" ? [] : st.photos.map(function (p, i) {
           if (!p) return Promise.resolve(null);
-          if (!p.fresh && p.url) return Promise.resolve({ url: p.url, fx: p.fx, fy: p.fy, cut: !!p.cut });
+          if (!p.fresh && p.url) return Promise.resolve({ url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut });
           var c = p.img;
           return toBlob(c, 0.9).then(function (blob) {
             var path = "src/" + slide.id + "-" + stamp + "-" + i + ".jpg";
             return sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(o.must).then(function () {
-              return { url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl, fx: p.fx, fy: p.fy, cut: !!p.cut };
+              return { url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut };
             });
           });
         });
