@@ -252,3 +252,17 @@ td.nowrap { white-space: nowrap; }
 .se-vid { display: block; width: 100%; margin-top: .45rem; }
 .se-vid.need { border-color: var(--danger); }
 .se-slot h3 .hint { display: block; font-weight: 400; margin-top: .2rem; }
+/* Phones: one swipeable menu row, no sideways page scroll */
+html, body { max-width: 100%; overflow-x: hidden; }
+@media (max-width: 760px) {
+  .topbar { gap: .6rem; padding: .7rem 4vw .4rem; }
+  .topnav { order: 3; flex: 0 0 100%; gap: 1.1rem; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: .2rem; }
+  .topnav::-webkit-scrollbar { display: none; }
+  .topnav a { flex: 0 0 auto; }
+  .topuser { margin-left: auto; gap: .7rem; font-size: .75rem; }
+  .topuser #userEmail { display: none; }
+  .pagehead { flex-wrap: wrap; gap: .8rem; }
+  .toolbar { flex-wrap: wrap; }
+  table.list { display: block; overflow-x: auto; }
+  .welcome-box .btn { display: block; text-align: center; width: 100%; }
+}
