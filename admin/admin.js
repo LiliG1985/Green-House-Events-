@@ -507,7 +507,11 @@
         (isCrew ? "<dt>CV</dt><dd>" + (x.cv_path ? '<a href="#" id="cvLink">Open CV (' + esc(x.cv_path.split(".").pop().toUpperCase()) + ")</a>" : '<span class="muted">No CV sent</span>') + "</dd>" : "") + "</dl></section>" +
         '<section class="panel"><h2>Review</h2><div class="grid2"><label class="field">Status<select id="apStatus">' +
         STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === x.status ? " selected" : "") + ">" + s.charAt(0).toUpperCase() + s.slice(1) + "</option>"; }).join("") +
-        '</select></label><span></span><label class="field span2">Internal notes<textarea id="apNotes">' + esc(x.admin_notes || "") + "</textarea></label></div></section>" +
+        '</select></label><span></span><label class="field span2">Internal notes<textarea id="apNotes">' + esc(x.admin_notes || "") + "</textarea></label></div>" +
+        '<div class="welcome-box" id="welcomeBox"' + (x.status === "approved" ? "" : " hidden") + '><h3>Welcome message</h3>' +
+        (waNumber(x.phone) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(x.phone) + '. You can edit it first.</p>' +
+          '<textarea id="welcomeText" rows="4">' + esc(welcomeText(x)) + '</textarea><a class="btn primary" id="welcomeBtn" href="#" target="_blank" rel="noopener">Send welcome on WhatsApp</a>'
+          : '<p class="muted small">There&rsquo;s no valid phone number on this application, so WhatsApp can&rsquo;t be opened.</p>') + "</div></section>" +
         '<div class="actions"><button class="btn primary" type="button" id="apSave">Save review</button><span class="spacer"></span><button class="btn danger" type="button" id="apDelete">Delete application</button></div>';
 
       if (x.photos && x.photos.length) {
@@ -529,9 +533,20 @@
       };
       if ($("#cvBtn")) $("#cvBtn").addEventListener("click", openCv);
       if ($("#cvLink")) $("#cvLink").addEventListener("click", openCv);
+      var wb = $("#welcomeBtn");
+      if (wb) {
+        var setWa = function () { wb.href = waLink(x.phone, $("#welcomeText").value); };
+        setWa(); $("#welcomeText").addEventListener("input", setWa);
+      }
+      $("#apStatus").addEventListener("change", function (e) { if (e.target.value === "approved") $("#welcomeBox").hidden = false; });
       $("#apSave").addEventListener("click", function () {
+        var nowApproved = $("#apStatus").value === "approved" && x.status !== "approved";
         sb.from("applications").update({ status: $("#apStatus").value, admin_notes: val("apNotes") }).eq("id", id).then(must)
-          .then(function () { toast("Review saved"); refreshBadge(); viewApplication(id); }).catch(fail);
+          .then(function () {
+            toast(nowApproved ? "Approved. Send them the welcome message on WhatsApp below." : "Review saved"); refreshBadge();
+            viewApplication(id);
+            if (nowApproved) setTimeout(function () { var b = $("#welcomeBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); }, 400);
+          }).catch(fail);
       });
       $("#apDelete").addEventListener("click", function () {
         if (!confirm("Delete this application and its files? This can't be undone.")) return;
@@ -611,7 +626,22 @@
       var out = {}; (r.data || []).forEach(function (s, i) { if (s.signedUrl) out[paths[i]] = s.signedUrl; }); return out;
     });
   }
-  function waLink(p) { var d = String(p || "").replace(/[^\d]/g, ""); return d.length > 6 ? "https://wa.me/" + d : null; }
+  // WhatsApp wants the full international number: 050 123 4567 -> 971501234567.
+  function waNumber(p) {
+    var d = String(p || "").replace(/[^\d]/g, "").replace(/^00/, "");
+    if (/^0\d{9}$/.test(d)) d = "971" + d.slice(1);
+    else if (/^5\d{8}$/.test(d)) d = "971" + d;
+    return d.length > 6 ? d : null;
+  }
+  function waLink(p, text) { var d = waNumber(p); return d ? "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "") : null; }
+  function welcomeText(x) {
+    var first = String(x.full_name || "").trim().split(/\s+/)[0] || "there";
+    var type = x.applicant_type || "performer";
+    var body = type === "supplier" ? "Your application has been granted and we look forward to working with " + (x.company ? x.company : "you") + " as one of our partners on upcoming events."
+      : type === "crew" ? "Your application has been granted and we look forward to working with you on upcoming events."
+      : "Your application has been granted and we will be happy to represent you on upcoming events.";
+    return "Hi " + first + ", welcome to Greenhouse Events! " + body + "\n\nGreenhouse Events Dubai\ngreenhouseeventsuae.com";
+  }
 
   function viewCrew() {
     app.innerHTML = '<div class="pagehead"><div><h1>Crew &amp; Staff</h1><p class="muted">Your private roster of freelancers and staff. Only people signed in to this dashboard can see it.</p></div>' +

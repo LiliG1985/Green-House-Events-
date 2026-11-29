@@ -246,3 +246,6 @@ td.nowrap { white-space: nowrap; }
 #seCanvas { touch-action: none; user-select: none; }
 #seCanvas.dragging { cursor: grabbing !important; }
 .se-howto { margin: .5rem 0 0; font-size: .8rem; }
+.welcome-box { margin-top: 1.2rem; padding: 1rem 1.1rem; border: 1px solid rgba(201,168,76,.45); background: rgba(201,168,76,.06); }
+.welcome-box h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.welcome-box textarea { width: 100%; margin: .5rem 0 .8rem; }
