@@ -249,3 +249,6 @@ td.nowrap { white-space: nowrap; }
 .welcome-box { margin-top: 1.2rem; padding: 1rem 1.1rem; border: 1px solid rgba(201,168,76,.45); background: rgba(201,168,76,.06); }
 .welcome-box h3 { margin: 0 0 .3rem; font-size: 1rem; }
 .welcome-box textarea { width: 100%; margin: .5rem 0 .8rem; }
+.se-vid { display: block; width: 100%; margin-top: .45rem; }
+.se-vid.need { border-color: var(--danger); }
+.se-slot h3 .hint { display: block; font-weight: 400; margin-top: .2rem; }

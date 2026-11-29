@@ -1215,12 +1215,12 @@
   function viewSlideEdit(id) {
     var back = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || "#/slides";
     var q = function (cols) { return sb.from("slides").select(cols).eq("id", id).maybeSingle(); };
-    hasPropCol().then(function (hp) { return q("id,title,url,path,category,artist_id,design" + (hp ? ",proposal_id" : "")); })
+    hasPropCol().then(function (hp) { return q("id,title,url,path,category,artist_id,design,video_url" + (hp ? ",proposal_id" : "")); })
       .then(function (r) { return r.error && /design/.test(r.error.message || "") ? q("id,title,url,path,category,artist_id") : r; })
       .then(function (r) {
         if (r.error) throw r.error;
         if (!r.data) { toast("Slide not found", true); location.hash = back; return; }
-        GHSlideEditor.open({ sb: sb, app: app, esc: esc, slide: r.data, bucket: SLIDE_BUCKET, back: back, toast: toast, fail: fail, must: must });
+        GHSlideEditor.open({ sb: sb, app: app, esc: esc, slide: r.data, bucket: SLIDE_BUCKET, back: back, toast: toast, fail: fail, must: must, cleanVideo: cleanVideo });
       }).catch(fail);
   }
 
@@ -1233,16 +1233,19 @@
     mcs: "Emcees", hostesses: "Hostesses & Promo Staff", magicians: "Magicians", kids: "Children's", ramadan: "Ramadan & Arabic" };
   function viewSlideCreate(artistId) {
     var back = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || (artistId ? "#/artists/" + artistId : "#/slides");
-    var open = function (cr) { cr.cats = SLIDE_CATS; GHSlideEditor.open({ sb: sb, app: app, esc: esc, slide: null, create: cr, bucket: SLIDE_BUCKET, back: back, toast: toast, fail: fail, must: must }); };
+    var open = function (cr) { cr.cats = SLIDE_CATS; GHSlideEditor.open({ sb: sb, app: app, esc: esc, slide: null, create: cr, bucket: SLIDE_BUCKET, back: back, toast: toast, fail: fail, must: must, cleanVideo: cleanVideo }); };
     var forProp = new URLSearchParams(location.hash.split("?")[1] || "").get("proposal");
     if (forProp) { back = "#/proposals/" + forProp; open({ proposalId: forProp, category: "" }); return; }
     if (!artistId) { open({ category: slideState.cat || "" }); return; }
     Promise.all([sb.from("artists").select("id,name,category,subgroup,bio").eq("id", artistId).maybeSingle(),
-      sb.from("artist_photos").select("url").eq("artist_id", artistId).order("position")]).then(function (r) {
+      sb.from("artist_photos").select("url").eq("artist_id", artistId).order("position"),
+      sb.from("artist_private").select("video_links").eq("artist_id", artistId).maybeSingle()]).then(function (r) {
       if (r[0].error) throw r[0].error;
       var x = r[0].data; if (!x) { toast("Artist not found", true); location.hash = back; return; }
       var sub = (x.subgroup || "").toLowerCase(), cat = SLIDE_CATS.filter(function (c) { return c.toLowerCase() === sub; })[0] || ART_TO_SLIDE_CAT[x.category] || "";
-      open({ artist_id: x.id, artistName: x.name, title: x.name, bio: x.bio || "", category: cat, photos: (r[1].data || []).map(function (p) { return p.url; }) });
+      var vids = String((r[2] && r[2].data && r[2].data.video_links) || "").split(/[\s,]+/).map(function (v) { return /youtu|vimeo/i.test(v) ? cleanVideo(v) : null; }).filter(Boolean).slice(0, 3);
+      open({ artist_id: x.id, artistName: x.name, title: x.name, bio: x.bio || "", category: cat, photos: (r[1].data || []).map(function (p) { return p.url; }), videos: vids,
+        videoHint: vids.length ? "Filled in from the links they sent with their application. Check them before saving." : "" });
     }).catch(fail);
   }
 

@@ -116,18 +116,35 @@
       var st = null, canvas, timer, picks = [];
       if (cr) {
         loadKit().then(function (k) {
-          st = { type: "artist", title: cr.title || "", bio: cr.bio || "", category: cr.category || "", photos: [null, null, null] };
+          st = { type: "artist", title: cr.title || "", bio: cr.bio || "", category: cr.category || "", photos: [null, null, null], videos: (cr.videos || []).slice(0, 3) };
           picks = (cr.photos || []).slice(0, 12);
           draw(k);
         }).catch(function (e) { o.fail(e); location.hash = o.back; });
       } else
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
-        st = { type: (d && d.type) || (txt && txt.type) || "artist", title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [] };
+        st = { type: (d && d.type) || (txt && txt.type) || "artist", title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
         var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
         return Promise.all(photoLoads).then(function (ps) { st.photos = ps.concat([null, null, null]).slice(0, 3); draw(k); });
       }).catch(function (e) { o.fail(e); location.hash = o.back; });
+
+      function vidBlock() {
+        var v = st.videos || [], h = '<div class="se-slot"><h3>Video links <span class="hint">Up to 3 YouTube or Vimeo links, shown as small Video buttons on proposals and PDFs</span></h3>';
+        for (var i = 0; i < 3; i++) h += '<input type="url" class="se-vid" data-vid="' + i + '" placeholder="' + (i ? "Video " + (i + 1) + " (optional)" : "Paste a YouTube or Vimeo link") + '" value="' + esc(v[i] || "") + '">';
+        return h + (cr && cr.videoHint ? '<p class="note">' + cr.videoHint + "</p>" : "") + "</div>";
+      }
+      // Reads and tidies the three video boxes; returns null (after a message) if one isn't a video link.
+      function readVideos() {
+        var out = [], bad = false;
+        app.querySelectorAll("[data-vid]").forEach(function (inp) {
+          var raw = inp.value.trim(); if (!raw) return;
+          var c = o.cleanVideo ? o.cleanVideo(raw) : raw;
+          if (!c) { bad = true; inp.classList.add("need"); } else { inp.classList.remove("need"); inp.value = c; out.push(c); }
+        });
+        if (bad) { o.toast("Please paste YouTube or Vimeo video links only (on Vimeo, use Share → Copy link).", true); return null; }
+        st.videos = out.slice(); return out;
+      }
 
       function slot(i) {
         var p = st.photos[i], label = ["Main photo (left)", "Top photo 1", "Top photo 2"][i];
@@ -153,7 +170,7 @@
           catSel +
           '<label class="field">' + (isDiv ? "Heading" : oneOff ? "Title" : "Name") + '<input type="text" id="seTitle" value="' + esc(st.title) + '"></label>' +
           (isDiv ? "" : '<label class="field">' + (oneOff ? "Description" : "Bio") + ' <span class="hint">About 60 to 90 words fits best</span><textarea id="seBio" rows="8">' + esc(st.bio) + "</textarea></label>" +
-            pickRow + slot(0) + slot(1) + slot(2)) + "</div></div>";
+            pickRow + slot(0) + slot(1) + slot(2) + vidBlock()) + "</div></div>";
         canvas = document.getElementById("seCanvas");
         var paint = function () { var res = render(canvas, st, k); var f = document.getElementById("seFit"); if (f) f.textContent = res && !res.fits ? "The bio is a little long, so some text may sit close to the bottom. Try shortening it." : ""; };
         paint();
@@ -213,6 +230,9 @@
         app.querySelectorAll("[data-remove]").forEach(function (b) {
           b.addEventListener("click", function () { var i = +b.getAttribute("data-remove"); st.photos[i] = null; st.photos = st.photos.filter(Boolean).concat([null, null, null]).slice(0, 3); draw(k); });
         });
+        app.querySelectorAll("[data-vid]").forEach(function (inp) {
+          inp.addEventListener("input", function () { st.videos = st.videos || []; st.videos[+inp.getAttribute("data-vid")] = inp.value; });
+        });
         var cs = document.getElementById("seCat"); if (cs) cs.addEventListener("change", function (ev) { st.category = ev.target.value; });
         app.querySelectorAll("[data-pick-photo]").forEach(function (b) {
           b.addEventListener("click", function () {
@@ -240,7 +260,8 @@
         }));
       }
       function create(btn) {
-        var isDiv = st.type === "divider";
+        var isDiv = st.type === "divider", vids = isDiv ? [] : readVideos();
+        if (vids === null) return;
         if (!st.title.trim()) { o.toast(isDiv ? "Add a heading first." : cr.proposalId ? "Add a title first." : "Add the act's name first.", true); return; }
         if (!isDiv && !st.photos.some(Boolean)) { o.toast("Add at least one photo first.", true); return; }
         btn.disabled = true; btn.textContent = "Creating...";
@@ -257,6 +278,7 @@
               url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl,
               design: { v: 1, type: st.type, title: st.title, bio: st.bio, photos: photos.filter(function () { return true; }), origin: path } };
             if (cr.proposalId) row.proposal_id = cr.proposalId;
+            if (vids.length) row.video_url = vids.join("\n");
             return sb.from("slides").insert(row).select("id").single().then(function (r) {
               if (r.error && /design/.test(r.error.message || "")) throw new Error("Run the slide-editor SQL in Supabase first, then try again.");
               if (r.error && /proposal_id/.test(r.error.message || "")) throw new Error("Run the add-one-off-slides SQL in Supabase first, then try again.");
@@ -275,6 +297,8 @@
       }
 
       function save(btn) {
+        var vids = st.type === "divider" ? (st.videos || []) : readVideos();
+        if (vids === null) return;
         btn.disabled = true; btn.textContent = "Saving...";
         var stamp = Date.now().toString(36), origin = (slide.design && slide.design.origin) || slide.path || null;
         var uploads = st.type === "divider" ? [] : st.photos.map(function (p, i) {
@@ -296,6 +320,7 @@
             var design = { v: 1, type: st.type, title: st.title, bio: st.bio, photos: st.type === "divider" ? [] : photos, origin: origin };
             var row = { url: sb.storage.from(bucket).getPublicUrl(newPath).data.publicUrl, path: newPath, design: design };
             if (st.title.trim()) row.title = st.title.trim();
+            if (st.type !== "divider") row.video_url = vids.length ? vids.join("\n") : null;
             return sb.from("slides").update(row).eq("id", slide.id).then(function (r) {
               if (r.error && /design/.test(r.error.message || "")) throw new Error("Run the slide-editor SQL in Supabase first, then save again.");
               return o.must(r);
