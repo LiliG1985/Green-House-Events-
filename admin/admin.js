@@ -694,7 +694,35 @@
   var CREW_ROLES = ["Stage Manager", "Project Manager", "Account Manager", "Production Manager", "Event Manager / Coordinator", "Show Caller", "Artist Liaison",
     "Technical Manager", "Runner", "Freelance Performer", "Dancer", "Circus Artist", "Acrobat", "Aerialist", "Fire Performer", "LED Performer", "Stilt Walker",
     "Juggler", "Contortionist", "Walkabout / Costume Character", "Model", "Hostess / Host", "Promotional Staff", "Waiter / Waitress", "Bartender", "Usher", "Security", "Driver", "Technician", "Other"];
-  var crewState = { q: "", status: "active", role: "", kind: "" };
+  // Everything someone on the roster can do: ticked boxes are saved into their skills.
+  var CREW_SKILLS = [
+    ["Event crew & management", ["Stage Manager", "Project Manager", "Account Manager", "Production Manager", "Event Manager / Coordinator", "Show Caller", "Artist Liaison", "Performer Coordinator", "Technical Manager", "Technician (sound / light / AV)", "Runner", "Backstage / Dresser", "Set Up & Logistics"]],
+    ["Hosting & staffing", ["Hostess / Host", "MC / Presenter", "Promotional Staff", "Brand Ambassador", "Welcome / Greeter", "Usher", "Registration Desk", "Waiter / Waitress", "Bartender", "Model", "Security", "Driver"]],
+    ["Dance", ["Dancer", "Choreographer", "Commercial / Show Dance", "Belly Dance", "Ballet / Contemporary", "Hip Hop / Street", "Latin / Ballroom", "Cabaret / Showgirl", "Bollywood", "Tanoura", "Cheerleading"]],
+    ["Circus & acrobatics", ["Acrobat", "Aerial Silks", "Aerial Hoop / Lyra", "Trapeze", "Pole", "Contortionist", "Hand Balancer", "Cyr Wheel", "German Wheel", "Juggler", "Hula Hoop", "Mirror Ball / Ball Walker", "Unicycle", "Clown"]],
+    ["Walkabout & characters", ["Stilt Walker", "Walkabout / Costume Character", "Living Statue", "Champagne / Human Table", "Giant Skirt", "Mascot", "Santa / Elf / Seasonal", "Mime"]],
+    ["Fire & light", ["Fire Performer", "Fire Breathing", "LED Performer", "Flow Arts / Poi / Staff", "Pyro / Sparkler Show", "Laser Performer"]],
+    ["Music & variety", ["Singer", "Musician", "DJ", "Percussion / Drummer", "Magician", "Face Painter", "Balloon Twister", "Caricature Artist", "Kids Entertainer", "Mentalist"]]
+  ];
+  var ALL_SKILLS = [].concat.apply([], CREW_SKILLS.map(function (g) { return g[1]; }));
+  function splitSkills(txt) { return String(txt || "").split(/\s*[;\n]\s*/).map(function (t) { return t.trim(); }).filter(Boolean); }
+  function skillPicker(txt) {
+    var have = splitSkills(txt), low = have.map(function (t) { return t.toLowerCase(); });
+    var ticked = ALL_SKILLS.filter(function (k) { return low.indexOf(k.toLowerCase()) >= 0; });
+    var other = have.filter(function (t) { return !ALL_SKILLS.some(function (k) { return k.toLowerCase() === t.toLowerCase(); }); }).join("; ");
+    return '<div class="span2 skill-pick"><div class="sp-head"><strong>Roles &amp; skills</strong> <span class="hint">Tick everything they can do</span> <span class="sp-count" id="spCount">' + ticked.length + " ticked</span></div>" +
+      CREW_SKILLS.map(function (g) {
+        var n = g[1].filter(function (k) { return ticked.indexOf(k) >= 0; }).length;
+        return '<details class="sp-group"' + (n ? " open" : "") + "><summary>" + esc(g[0]) + ' <span class="sp-n">' + (n ? n + " ticked" : "") + "</span></summary><div class=\"sp-grid\">" +
+          g[1].map(function (k) { return '<label><input type="checkbox" data-skill="' + esc(k) + '"' + (ticked.indexOf(k) >= 0 ? " checked" : "") + "> " + esc(k) + "</label>"; }).join("") + "</div></details>";
+      }).join("") +
+      '<label class="field">Other skills <span class="hint">Anything not in the list, separated by ;</span><input type="text" id="c_skills" value="' + esc(other) + '"></label></div>';
+  }
+  function readSkills() {
+    var t = $all("[data-skill]").filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute("data-skill"); });
+    return t.concat(splitSkills(val("c_skills"))).join("; ");
+  }
+  var crewState = { q: "", status: "active", role: "", kind: "", skill: "" };
   function crewLabel(s) { var f = CREW_STATUS.filter(function (c) { return c[0] === s; })[0]; return f ? f[1] : s; }
   function noCrewTable(e) { return e && /crew/.test(e.message || "") && /exist|schema cache|relation/i.test(e.message || ""); }
   function crewSetup() { app.innerHTML = '<div class="pagehead"><div><h1>Crew &amp; Staff</h1></div></div><section class="panel"><p>Run the <strong>add-crew-roster</strong> SQL in Supabase first, then reload this page.</p></section>'; }
@@ -728,6 +756,7 @@
       '<div class="tabs" id="crewTabs"></div>' +
       '<div class="toolbar"><input type="text" id="cQ" placeholder="Search name, role, skills, languages or area" value="' + esc(crewState.q) + '">' +
       '<select id="cRole"><option value="">All roles</option></select>' +
+      '<select id="cSkill"><option value="">All skills</option>' + CREW_SKILLS.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (k) { return "<option" + (k === crewState.skill ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>" +
       '<select id="cKind"><option value="">Freelancers and staff</option><option value="freelancer"' + (crewState.kind === "freelancer" ? " selected" : "") + '>Freelancers</option><option value="staff"' + (crewState.kind === "staff" ? " selected" : "") + ">Staff</option></select>" +
       '<span class="count" id="cCount"></span></div><div id="crewWrap"><p class="muted">Loading&hellip;</p></div>';
     sb.from("crew").select("id,full_name,kind,status,role,based_in,phone,email,availability,languages,skills,rating,photo_path,updated_at").order("full_name").range(0, 4999).then(function (r) {
@@ -741,6 +770,7 @@
         var base = all.filter(function (p) {
           if (crewState.role && p.role !== crewState.role) return false;
           if (crewState.kind && p.kind !== crewState.kind) return false;
+          if (crewState.skill && splitSkills(p.skills).map(function (t) { return t.toLowerCase(); }).indexOf(crewState.skill.toLowerCase()) < 0 && p.role !== crewState.skill) return false;
           if (q && [p.full_name, p.role, p.skills, p.languages, p.based_in].join(" ").toLowerCase().indexOf(q) < 0) return false;
           return true;
         });
@@ -767,6 +797,7 @@
       $("#crewTabs").addEventListener("click", function (e) { var s = e.target.getAttribute("data-cs"); if (s) { crewState.status = s; draw(); } });
       $("#cQ").addEventListener("input", function (e) { crewState.q = e.target.value; draw(); });
       $("#cRole").addEventListener("change", function (e) { crewState.role = e.target.value; draw(); });
+      $("#cSkill").addEventListener("change", function (e) { crewState.skill = e.target.value; draw(); });
       $("#cKind").addEventListener("change", function (e) { crewState.kind = e.target.value; draw(); });
     });
   }
@@ -796,7 +827,7 @@
         f("based_in", "Based in") + f("languages", "Languages") +
         f("experience_years", "Experience") + f("availability", "Availability") +
         f("visa_status", "UAE work status") + f("day_rate", "Rate", { hint: "Private, e.g. AED 900 per day" }) +
-        f("skills", "Key skills", { wide: true }) +
+        skillPicker(p.skills) +
         f("linkedin", "LinkedIn") + f("social", "Instagram / social") + f("portfolio_link", "Portfolio / other link", { wide: true }) +
         sel("rating", "Your rating", [["", "Not rated"], ["5", "★★★★★ Excellent"], ["4", "★★★★ Very good"], ["3", "★★★ Good"], ["2", "★★ Fair"], ["1", "★ Poor"]]) + "<span></span>" +
         f("notes", "Notes", { area: true, wide: true, rows: 6, hint: "Events worked, feedback, who referred them..." }) +
@@ -809,6 +840,10 @@
       $("#cPhoto").addEventListener("change", function (e) {
         var file = e.target.files[0]; if (!file) return;
         GHDB.shrinkImage(file, 1600).then(function (b) { photoBlob = b; $("#cPhotoBox").innerHTML = '<img src="' + URL.createObjectURL(b) + '" alt="">'; toast("Photo ready. Click Save to keep it."); }).catch(fail);
+      });
+      app.querySelector(".skill-pick").addEventListener("change", function () {
+        $("#spCount").textContent = $all("[data-skill]").filter(function (c) { return c.checked; }).length + " ticked";
+        $all(".sp-group").forEach(function (d) { var n = d.querySelectorAll("[data-skill]:checked").length; d.querySelector(".sp-n").textContent = n ? n + " ticked" : ""; });
       });
       $("#cCv").addEventListener("change", function (e) {
         var file = e.target.files[0]; if (!file) return;
@@ -823,7 +858,8 @@
       });
       $("#cSave").addEventListener("click", function () {
         var btn = this, row = {};
-        ["full_name", "role", "kind", "status", "phone", "email", "based_in", "languages", "experience_years", "availability", "visa_status", "day_rate", "skills", "linkedin", "social", "portfolio_link", "notes"].forEach(function (k) { row[k] = val("c_" + k); });
+        ["full_name", "role", "kind", "status", "phone", "email", "based_in", "languages", "experience_years", "availability", "visa_status", "day_rate", "linkedin", "social", "portfolio_link", "notes"].forEach(function (k) { row[k] = val("c_" + k); });
+        row.skills = readSkills() || null;
         row.rating = val("c_rating") ? parseInt(val("c_rating"), 10) : null;
         if (!row.full_name) { toast("Add their name first", true); return; }
         row.kind = row.kind || "freelancer"; row.status = row.status || "potential"; row.updated_at = new Date().toISOString();

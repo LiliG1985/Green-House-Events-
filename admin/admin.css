@@ -289,3 +289,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .frame-side { flex: 1; min-width: 220px; display: grid; gap: 0.9rem; align-content: start; }
 .frame-modes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .frame-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+.skill-pick { border: 1px solid var(--line); padding: 0.9rem 1rem; display: grid; gap: 0.5rem; }
+.sp-head { display: flex; gap: 0.7rem; align-items: baseline; flex-wrap: wrap; }
+.sp-count { margin-left: auto; color: var(--gold); font-size: 0.85rem; }
+.sp-group { border: 1px solid var(--line); background: var(--panel-2); }
+.sp-group summary { cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 600; display: flex; justify-content: space-between; }
+.sp-n { color: var(--gold); font-weight: 400; font-size: 0.8rem; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.35rem 1rem; padding: 0.4rem 0.9rem 0.8rem; }
+.sp-grid label { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.sp-grid input { width: auto; margin: 0; accent-color: var(--gold); }
