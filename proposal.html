@@ -34,6 +34,19 @@
         .prow .pl { color: #c9a84c; font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: calc(var(--u) * 14); letter-spacing: calc(var(--u) * 3); text-transform: uppercase; }
         .prow .pa { color: #f6efde; font-family: 'Times New Roman', Times, serif; font-size: calc(var(--u) * 25); }
         .pnote { color: #e2d8be; font-family: 'Times New Roman', Times, serif; font-style: italic; font-size: calc(var(--u) * 21); line-height: 1.24; margin-top: calc(var(--u) * 8); }
+        /* pages from pre-built decks: prices and videos in a slim strip under the page */
+        .cap.cap-strip { position: static; width: auto; background: #061610; border-top: 2px solid #c9a84c; padding: calc(var(--u) * 24) calc(var(--u) * 60) calc(var(--u) * 26);
+               display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 16) calc(var(--u) * 56); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .cap-strip .vids + .prices, .cap-strip .vids + .pnote { margin-top: 0; }
+        .cap-strip .vid { height: calc(var(--u) * 40); font-size: calc(var(--u) * 15); }
+        .cap-strip .prices { display: flex; flex-wrap: wrap; }
+        .cap-strip .prices::before { display: none; }
+        .cap-strip .prow { flex-direction: column; justify-content: center; height: auto; line-height: 1.15; gap: calc(var(--u) * 8); padding: 0 calc(var(--u) * 45); border-left: 1px solid rgba(201,168,76,0.45); }
+        .cap-strip .prow + .prow { border-top: 0; }
+        .cap-strip .prices:first-child .prow:first-child { border-left: 0; padding-left: 0; }
+        .cap-strip .prow .pa { font-size: calc(var(--u) * 32); }
+        .cap-strip .pnote { flex-basis: 100%; margin: 0; font-size: calc(var(--u) * 22); }
+        @media (max-width: 700px) { .cap-strip .vid { height: 26px; font-size: 10px; } .cap-strip .prow .pl { font-size: 10px; } .cap-strip .prow .pa { font-size: 18px; } .cap-strip .pnote { font-size: 13px; } .cap-strip { padding: 10px 14px; gap: 8px 14px; } .cap-strip .prow { padding: 0 14px; } }
         .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.88); display: flex; align-items: center; justify-content: center; padding: 4vw; }
         .lightbox[hidden] { display: none; }
         .lightbox .frame { width: min(1100px, 100%); aspect-ratio: 16 / 9; background: #000; }
@@ -63,7 +76,7 @@
 
     <script src="/js/supabase.js"></script>
     <script src="/js/gh-db.js"></script>
-    <script src="/js/proposal-pdf.js?v=10"></script>
+    <script src="/js/proposal-pdf.js?v=11"></script>
     <script>
     (function () {
         var token = new URLSearchParams(location.search).get("t") || "";
@@ -96,7 +109,7 @@
                     var u = typeof s === "string" ? s : s.url, v = typeof s === "string" ? [] : String(s.video || "").split(/\s+/).map(safeVideo).filter(Boolean).slice(0, 3);
                     var pp = typeof s === "string" ? { rows: [], note: "" } : GHPDF.parsePrice(s.price), pr = pp.rows;
                     return '<div class="pg"><img src="' + esc(u) + '" alt="Slide ' + (i + 1) + '"' + (i > 1 ? ' loading="lazy"' : "") + ">" +
-                        (pr.length || pp.note || v.length ? '<div class="cap">' +
+                        (pr.length || pp.note || v.length ? '<div class="cap' + (GHPDF.isPage(u) ? " cap-strip" : "") + '">' +
                           (v.length ? '<div class="vids">' + v.map(function (u, k) { return '<a class="vid" href="' + esc(u) + '" target="_blank" rel="noopener">' + (v.length > 1 ? "Video " + (k + 1) : "Watch video") + "</a>"; }).join("") + "</div>" : "") +
                           (pr.length ? '<div class="prices">' + pr.map(function (r) { return '<div class="prow">' + (r[0] ? '<span class="pl">' + esc(r[0]) + '</span><span class="pa">' + esc(r[1]) + "</span>" : '<span class="pa">' + esc(r[1]) + "</span>") + "</div>"; }).join("") + "</div>" : "") +
                           (pp.note ? '<div class="pnote">' + esc(pp.note) + "</div>" : "") + "</div>" : "") + "</div>";
