@@ -398,3 +398,5 @@ alter table public.slides add column if not exists proposal_id uuid references p
 create index if not exists slides_proposal_id_idx on public.slides (proposal_id);
 -- Records when the WhatsApp welcome was sent to an approved applicant.
 alter table public.applications add column if not exists welcomed_at timestamptz;
+-- Pre-built proposals: full proposals kept as a source to pick slides from.
+alter table public.proposals add column if not exists is_template boolean not null default false;
