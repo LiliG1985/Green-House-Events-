@@ -20,8 +20,8 @@
         main img { width: 100%; height: auto; display: block; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         .pg { position: relative; }
         .pg { container-type: inline-size; }
-        .cap { --u: calc(100cqw / 1920); position: absolute; left: 0; bottom: 0; width: calc(var(--u) * 700); padding: calc(var(--u) * 80) calc(var(--u) * 46) calc(var(--u) * 40); box-sizing: border-box;
-               background: linear-gradient(to bottom, rgba(6,22,16,0) 0, rgba(6,22,16,0.9) calc(var(--u) * 55), rgba(6,22,16,0.95) 100%); }
+        .cap { --u: calc(100cqw / 1920); position: absolute; left: 0; top: 0; width: calc(var(--u) * 640); padding: calc(var(--u) * 40) calc(var(--u) * 46) calc(var(--u) * 80); box-sizing: border-box;
+               background: linear-gradient(to top, rgba(6,22,16,0) 0, rgba(6,22,16,0.9) calc(var(--u) * 55), rgba(6,22,16,0.95) 100%); }
         .vids { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 10); }
         .vids + .prices, .vids + .pnote { margin-top: calc(var(--u) * 22); }
         .vid { display: inline-flex; align-items: center; gap: calc(var(--u) * 9); height: calc(var(--u) * 32); padding: 0 calc(var(--u) * 16); border: 1.4px solid #c9a84c; background: rgba(4,16,11,0.5);
@@ -63,7 +63,7 @@
 
     <script src="/js/supabase.js"></script>
     <script src="/js/gh-db.js"></script>
-    <script src="/js/proposal-pdf.js?v=7"></script>
+    <script src="/js/proposal-pdf.js?v=8"></script>
     <script>
     (function () {
         var token = new URLSearchParams(location.search).get("t") || "";

@@ -1,5 +1,5 @@
 /* Builds a proposal PDF in the browser: one 1920x1080 page per slide, with
-   small clickable video links and prices along the foot of the main photo. Works the same in Safari, Chrome and Edge. */
+   small clickable video links and prices in the top corner of the first photo. Works the same in Safari, Chrome and Edge. */
 (function () {
   var W = 1920, H = 1080;
 
@@ -25,9 +25,9 @@
           var s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
           g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
           if (fade) {
-            var gr = g.createLinearGradient(0, H - fade, 0, H);
+            var gr = g.createLinearGradient(0, fade, 0, 0);
             gr.addColorStop(0, "rgba(6,22,16,0)"); gr.addColorStop(Math.min(0.9, 55 / fade), "rgba(6,22,16,0.9)"); gr.addColorStop(1, "rgba(6,22,16,0.95)");
-            g.fillStyle = gr; g.fillRect(0, H - fade, 700, fade);
+            g.fillStyle = gr; g.fillRect(0, 0, CW, fade);
           }
           URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.9));
         };
@@ -51,7 +51,7 @@
 
   // A quiet caption at the foot of the main photo: small video links, then the
   // prices (what each is for on the left, amount on the right) and a note.
-  var L = 46, R = 654, GOLD = [201, 168, 76], IVORY = [246, 239, 222];
+  var CW = 640, L = 46, R = CW - 46, GOLD = [201, 168, 76], IVORY = [246, 239, 222];
   function alpha(doc, a) { doc.setGState(new doc.GState({ opacity: a })); }
   function layout(doc, pr, videos) {
     var rows = pr.rows, lines = [];
@@ -62,7 +62,7 @@
   }
   function caption(doc, pr, videos, lay) {
     var rows = pr.rows, rowH = 44, pillH = 32, lines = lay.lines, priceH = lay.priceH, vidH = lay.vidH, blockH = lay.blockH, bottom = H - 40, y;
-    y = bottom - blockH;
+    y = 40;
     // video links
     if (videos.length) {
       var px = L;
