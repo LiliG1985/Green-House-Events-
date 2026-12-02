@@ -741,6 +741,10 @@
     return d.length > 6 ? d : null;
   }
   function waLink(p, text) { var d = waNumber(p); return d ? "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "") : null; }
+  function crewWelcomeText(p) {
+    var first = String(p.full_name || "").trim().split(/\s+/)[0] || "there";
+    return "Hi " + first + ", welcome to Greenhouse Events! You've been added to our freelance " + (p.kind === "staff" ? "team" : "crew and talent roster") + " and we look forward to working with you on upcoming events.\n\nGreenhouse Events Dubai\ngreenhouseeventsuae.com";
+  }
   function welcomeText(x) {
     var first = String(x.full_name || "").trim().split(/\s+/)[0] || "there";
     var type = x.applicant_type || "performer";
@@ -834,9 +838,27 @@
         "</div></section></div>" +
         '<section class="panel"><h2>CV</h2><div id="cCvBox">' + (p.cv_path ? '<button class="btn" type="button" id="cCvOpen">Open CV (' + esc(p.cv_path.split(".").pop().toUpperCase()) + ")</button> " : '<span class="muted">No CV yet.</span> ') +
         '<label class="btn small">' + (p.cv_path ? "Replace CV" : "Add CV") + '<input type="file" id="cCv" accept=".pdf,.doc,.docx" hidden></label>' + (p.cv_path ? ' <button class="btn small danger" type="button" id="cCvRm">Remove CV</button>' : "") + '<span class="muted small" id="cCvNote"></span></div></section>' +
+        (id ? '<section class="panel"><div class="welcome-box"><h3>Welcome message</h3>' +
+          (waNumber(p.phone) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(p.phone) + '. You can edit it first.</p>' +
+            '<textarea id="cWelcomeText" rows="4">' + esc(crewWelcomeText(p)) + '</textarea><a class="btn primary" id="cWelcomeBtn" href="#" target="_blank" rel="noopener">' + (p.welcomed_at ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
+            '<p class="welcome-status">' + (p.welcomed_at ? "&#10003; Introduction made: welcome sent on " + fmtDate(p.welcomed_at) + ' &middot; <a href="#" id="cWelcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="cWelcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
+            : '<p class="muted small">Add a phone number above and save to send them a welcome on WhatsApp.</p>') + "</div></section>" : "") +
         '<div class="actions"><button class="btn primary" type="button" id="cSave">' + (id ? "Save" : "Add to roster") + '</button><span class="spacer"></span>' + (id ? '<button class="btn danger" type="button" id="cDelete">Delete</button>' : "") + "</div>";
 
       if (p.photo_path) signAll([p.photo_path]).then(function (u) { var s = u[p.photo_path]; $("#cPhotoBox").innerHTML = s ? '<img src="' + esc(s) + '" alt="">' : '<p class="muted">Photo unavailable</p>'; });
+      var cMark = function (on) {
+        return sb.from("crew").update({ welcomed_at: on ? new Date().toISOString() : null }).eq("id", id).then(function (r) {
+          if (r.error && /welcomed_at/.test(r.error.message || "")) { toast("Run the add-crew-welcome SQL in Supabase to record this.", true); return false; }
+          must(r); return true;
+        });
+      };
+      if ($("#cWelcomeBtn")) {
+        var cSetWa = function () { $("#cWelcomeBtn").href = waLink(p.phone, $("#cWelcomeText").value); };
+        cSetWa(); $("#cWelcomeText").addEventListener("input", cSetWa);
+        $("#cWelcomeBtn").addEventListener("click", function () { cMark(true).then(function (ok) { if (ok) { toast("Welcome marked as sent"); setTimeout(function () { viewCrewPerson(id); }, 800); } }).catch(fail); });
+      }
+      if ($("#cWelcomeMark")) $("#cWelcomeMark").addEventListener("click", function (e) { e.preventDefault(); cMark(true).then(function (ok) { if (ok) { toast("Marked as sent"); viewCrewPerson(id); } }).catch(fail); });
+      if ($("#cWelcomeUndo")) $("#cWelcomeUndo").addEventListener("click", function (e) { e.preventDefault(); cMark(false).then(function (ok) { if (ok) { toast("Marked as not sent"); viewCrewPerson(id); } }).catch(fail); });
       $("#cPhoto").addEventListener("change", function (e) {
         var file = e.target.files[0]; if (!file) return;
         GHDB.shrinkImage(file, 1600).then(function (b) { photoBlob = b; $("#cPhotoBox").innerHTML = '<img src="' + URL.createObjectURL(b) + '" alt="">'; toast("Photo ready. Click Save to keep it."); }).catch(fail);
