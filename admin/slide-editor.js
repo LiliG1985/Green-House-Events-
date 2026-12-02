@@ -50,6 +50,13 @@
 
   function render(canvas, st, k) {
     var g = canvas.getContext("2d");
+    if (st.type === "page") {
+      // A finished page (e.g. from a pre-built proposal): shown exactly as uploaded.
+      canvas._boxes = [];
+      g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height);
+      if (st.page) g.drawImage(st.page.img, 0, 0, canvas.width, canvas.height);
+      return;
+    }
     g.clearRect(0, 0, W, H);
     fit(g, k.bg, 0, 0, W, H, 0.5, 0.5);
     if (st.type === "divider") {
@@ -123,7 +130,8 @@
       } else
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
-        st = { type: (d && d.type) || (txt && txt.type) || "artist", title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
+        var asPage = (d && d.type === "page") || (!d && /^tpl\//.test(slide.path || ""));
+        st = { type: asPage ? "page" : (d && d.type) || (txt && txt.type) || "artist", page: { img: cur }, title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
         var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
         return Promise.all(photoLoads).then(function (ps) { st.photos = ps.concat([null, null, null]).slice(0, 3); draw(k); });
@@ -157,26 +165,35 @@
             '<button type="button" class="btn small" data-reset="' + i + '">Reset framing</button>' : "") + "</div>";
       }
       function draw(k) {
-        var isDiv = st.type === "divider";
+        var isDiv = st.type === "divider", isPage = st.type === "page";
+        var cw = isPage && st.page ? st.page.img.width : W, ch = isPage && st.page ? st.page.img.height : H;
         var oneOff = !!(cr && cr.proposalId) || !!(slide && slide.proposal_id);
         var catSel = cr && !cr.proposalId ? '<label class="field">Slide category<select id="seCat"><option value="">No category</option>' + (cr.cats || []).map(function (c) { return "<option" + (c === st.category ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label>" : "";
         var pickRow = cr && picks.length && !isDiv ? '<div class="se-picks"><span class="hint">Tap one of this act&rsquo;s photos to put it in the next empty spot</span><div>' +
           picks.map(function (u, i) { return '<button type="button" data-pick-photo="' + i + '"><img src="' + esc(u) + '" alt=""></button>'; }).join("") + "</div></div>" : "";
         app.innerHTML = '<div class="pagehead"><div><a href="' + esc(o.back) + '" class="small">&larr; Back</a><h1>' + heading + '</h1>' + (cr && cr.artistName ? '<p class="muted">For ' + esc(cr.artistName) + "</p>" : "") + (cr && cr.proposalId ? '<p class="muted">Saved in this proposal only, for tailored decor and similar. It won&rsquo;t appear in your slide library.</p>' : "") + "</div>" +
           '<div class="toolbar"><a class="btn" href="' + esc(o.back) + '">Cancel</a><button class="btn primary" type="button" id="seSave">' + (cr ? "Create slide" : "Save slide") + "</button></div></div>" +
-          '<div class="se-wrap"><div class="se-preview"><canvas id="seCanvas" width="' + W + '" height="' + H + '"></canvas>' + (isDiv ? "" : '<p class="hint se-howto">Drag a photo on the preview to move it. Scroll over it (or use the Zoom slider) to crop in closer.</p>') + '<p class="note" id="seFit"></p></div>' +
+          '<div class="se-wrap"><div class="se-preview"><canvas id="seCanvas" width="' + cw + '" height="' + ch + '"></canvas>' + (isDiv || isPage ? "" : '<p class="hint se-howto">Drag a photo on the preview to move it. Scroll over it (or use the Zoom slider) to crop in closer.</p>') + '<p class="note" id="seFit"></p></div>' +
           '<div class="se-form panel">' +
-          '<label class="field">Slide type<select id="seType"><option value="artist"' + (isDiv ? "" : " selected") + '>Act slide (photos, name and bio)</option><option value="divider"' + (isDiv ? " selected" : "") + ">Section title (logo and heading)</option></select></label>" +
+          '<label class="field">Slide type<select id="seType"><option value="artist"' + (isDiv ? "" : " selected") + '>Act slide (photos, name and bio)</option><option value="divider"' + (isDiv ? " selected" : "") + ">Section title (logo and heading)</option>" + (slide ? '<option value="page"' + (isPage ? " selected" : "") + ">Whole page, as uploaded</option>" : "") + "</select></label>" +
           catSel +
+          (isPage ? '<p class="note">This page is shown exactly as it was uploaded. To change the words or layout, edit it in Canva, download it as a JPG or PNG and use <strong>Replace page</strong> below. Choose &ldquo;Act slide&rdquo; above only if you want to rebuild it in the Greenhouse layout.</p>' +
+            '<label class="field">Page name <span class="hint">Only for you, to find it</span><input type="text" id="seTitle" value="' + esc(st.title) + '"></label>' +
+            '<div class="se-slot"><div class="se-slot-head"><strong>Page image</strong><label class="btn small">Replace page<input type="file" accept="image/*" hidden id="sePageFile"></label></div></div>' + vidBlock() + "</div></div>" :
           '<label class="field">' + (isDiv ? "Heading" : oneOff ? "Title" : "Name") + '<input type="text" id="seTitle" value="' + esc(st.title) + '"></label>' +
           (isDiv ? "" : '<label class="field">' + (oneOff ? "Description" : "Bio") + ' <span class="hint">About 60 to 90 words fits best</span><textarea id="seBio" rows="8">' + esc(st.bio) + "</textarea></label>" +
-            pickRow + slot(0) + slot(1) + slot(2) + vidBlock()) + "</div></div>";
+            pickRow + slot(0) + slot(1) + slot(2) + vidBlock()) + "</div></div>");
         canvas = document.getElementById("seCanvas");
         var paint = function () { var res = render(canvas, st, k); var f = document.getElementById("seFit"); if (f) f.textContent = res && !res.fits ? "The bio is a little long, so some text may sit close to the bottom. Try shortening it." : ""; };
         paint();
         var later = function () { clearTimeout(timer); timer = setTimeout(paint, 60); };
         document.getElementById("seType").addEventListener("change", function (e) { st.type = e.target.value; draw(k); });
         document.getElementById("seTitle").addEventListener("input", function (e) { st.title = e.target.value; later(); });
+        var pf = document.getElementById("sePageFile");
+        if (pf) pf.addEventListener("change", function () {
+          var f = pf.files && pf.files[0]; if (!f) return;
+          fileToCanvas(f, 2400).then(function (c) { st.page = { img: c, fresh: true }; draw(k); }).catch(o.fail);
+        });
         var bio = document.getElementById("seBio"); if (bio) bio.addEventListener("input", function (e) { st.bio = e.target.value; later(); });
         var syncSliders = function () {
           st.photos.forEach(function (p, i) {
@@ -296,7 +313,24 @@
           .catch(function (err) { o.fail(err); btn.disabled = false; btn.textContent = "Create slide"; });
       }
 
+      function savePage(btn) {
+        var vids = readVideos(); if (vids === null) return;
+        btn.disabled = true; btn.textContent = "Saving...";
+        var stamp = Date.now().toString(36), origin = (slide.design && slide.design.origin) || slide.path || null, fresh = st.page && st.page.fresh;
+        var newPath = fresh ? (origin ? origin.replace(/\.jpg$/i, "") : slide.id) + "-e" + stamp + ".jpg" : slide.path;
+        (fresh ? toBlob(canvas, 0.9).then(function (blob) {
+          return sb.storage.from(bucket).upload(newPath, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(o.must);
+        }) : Promise.resolve()).then(function () {
+          var row = { design: { v: 1, type: "page", title: st.title, bio: "", photos: [], origin: origin }, video_url: vids.length ? vids.join("\n") : null };
+          if (st.title.trim()) row.title = st.title.trim();
+          if (fresh) { row.path = newPath; row.url = sb.storage.from(bucket).getPublicUrl(newPath).data.publicUrl; }
+          return sb.from("slides").update(row).eq("id", slide.id).then(o.must);
+        }).then(function () { return fresh && slide.path && slide.path !== newPath ? sb.storage.from(bucket).remove([slide.path]) : null; })
+          .then(function () { o.toast("Slide saved"); location.hash = o.back; })
+          .catch(function (e) { o.fail(e); btn.disabled = false; btn.textContent = "Save slide"; });
+      }
       function save(btn) {
+        if (st.type === "page") return savePage(btn);
         var vids = st.type === "divider" ? (st.videos || []) : readVideos();
         if (vids === null) return;
         btn.disabled = true; btn.textContent = "Saving...";
