@@ -373,17 +373,80 @@
         '<div class="tools"><button type="button" data-mv="-1" data-i="' + i + '" title="Move left"' + (i === 0 ? " disabled" : "") + '>&larr;</button>' +
         '<button type="button" data-cover="' + i + '" title="Use on website"' + (i === 0 ? " disabled" : "") + '>&#9733;</button>' +
         '<button type="button" data-mv="1" data-i="' + i + '" title="Move right"' + (i === photos.length - 1 ? " disabled" : "") + '>&rarr;</button>' +
+        '<button type="button" data-frame="' + i + '" title="Frame this photo for the website card">&#9974; Frame</button>' +
         '<button type="button" class="del" data-del="' + i + '" title="Delete">&#10005;</button></div></div>';
     }).join("");
     grid.onclick = function (e) {
       var b = e.target.closest("button"); if (!b || b.disabled) return;
       if (b.hasAttribute("data-del")) return removePhoto(id, photos, +b.getAttribute("data-del"));
+      if (b.hasAttribute("data-frame")) return framePhoto(id, photos, +b.getAttribute("data-frame"));
       var from, to;
       if (b.hasAttribute("data-cover")) { from = +b.getAttribute("data-cover"); to = 0; }
       else { from = +b.getAttribute("data-i"); to = from + +b.getAttribute("data-mv"); }
       var moved = photos.splice(from, 1)[0]; photos.splice(to, 0, moved);
       savePhotoOrder(id, photos);
     };
+  }
+
+  // Re-frames a photo for the website card (portrait 3:4). "Show whole photo" fits a wide
+  // group shot inside the card over a soft blurred copy of itself, so nobody is cut off.
+  function framePhoto(id, photos, i) {
+    var ph = photos[i], FW = 1200, FH = 1600, st = { mode: "fill", z: 1, fx: 0.5, fy: 0.5 }, img = new Image();
+    var box = document.createElement("div"); box.className = "frame-modal";
+    box.innerHTML = '<div class="frame-card"><h2>Frame photo for the website</h2><p class="note">This is exactly how the photo will look on the website card. Drag it to move, scroll or use Zoom to go closer.</p>' +
+      '<div class="frame-body"><canvas width="' + FW + '" height="' + FH + '"></canvas><div class="frame-side">' +
+      '<div class="frame-modes"><button type="button" class="btn small" data-mode="fill">Fill the card</button><button type="button" class="btn small" data-mode="fit">Show whole photo</button></div>' +
+      '<label class="se-range">Zoom<input type="range" min="100" max="300" value="100" data-fz></label>' +
+      '<button type="button" class="btn small" data-reset>Reset</button>' +
+      '<div class="frame-actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn primary" data-save>Save framing</button></div></div></div></div>';
+    document.body.appendChild(box);
+    var cv = box.querySelector("canvas"), g = cv.getContext("2d"), close = function () { box.remove(); };
+    var rect = function () {
+      var iw = img.naturalWidth, ih = img.naturalHeight, s = (st.mode === "fit" ? Math.min(FW / iw, FH / ih) : Math.max(FW / iw, FH / ih)) * st.z, dw = iw * s, dh = ih * s;
+      return { x: (FW - dw) * st.fx, y: (FH - dh) * st.fy, w: dw, h: dh };
+    };
+    var paint = function () {
+      g.fillStyle = "#000"; g.fillRect(0, 0, FW, FH);
+      if (st.mode === "fit") {
+        var iw = img.naturalWidth, ih = img.naturalHeight, c = Math.max(FW / iw, FH / ih) * 1.1;
+        g.save(); g.filter = "blur(36px)"; g.drawImage(img, (FW - iw * c) / 2, (FH - ih * c) / 2, iw * c, ih * c); g.restore();
+        g.fillStyle = "rgba(0,0,0,0.3)"; g.fillRect(0, 0, FW, FH);
+      }
+      var r = rect(); g.drawImage(img, r.x, r.y, r.w, r.h);
+      box.querySelectorAll("[data-mode]").forEach(function (b) { b.classList.toggle("primary", b.getAttribute("data-mode") === st.mode); });
+      box.querySelector("[data-fz]").value = Math.round(st.z * 100);
+    };
+    img.crossOrigin = "anonymous";
+    img.onload = function () { if (img.naturalWidth > img.naturalHeight * 1.05) st.mode = "fit"; paint(); };
+    img.onerror = function () { close(); toast("Couldn't open that photo for framing.", true); };
+    img.src = photoSrc(ph.url) + (ph.url.indexOf("?") < 0 ? "?" : "&") + "f=" + Date.now();
+    var drag = null;
+    cv.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var k = FW / cv.getBoundingClientRect().width, r = rect(), dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+      if (Math.abs(FW - r.w) > 0.5) st.fx = Math.min(1, Math.max(0, st.fx + dx / (FW - r.w)));
+      if (Math.abs(FH - r.h) > 0.5) st.fy = Math.min(1, Math.max(0, st.fy + dy / (FH - r.h)));
+      drag = { x: e.clientX, y: e.clientY }; paint();
+    });
+    cv.addEventListener("pointerup", function () { drag = null; });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); st.z = Math.min(3, Math.max(1, st.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); paint(); }, { passive: false });
+    box.querySelector("[data-fz]").addEventListener("input", function (e) { st.z = e.target.value / 100; paint(); });
+    box.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { st.mode = b.getAttribute("data-mode"); st.z = 1; st.fx = 0.5; st.fy = 0.5; paint(); }); });
+    box.querySelector("[data-reset]").addEventListener("click", function () { st.z = 1; st.fx = 0.5; st.fy = 0.5; paint(); });
+    box.querySelector("[data-cancel]").addEventListener("click", close);
+    box.addEventListener("click", function (e) { if (e.target === box) close(); });
+    box.querySelector("[data-save]").addEventListener("click", function () {
+      var btn = this; btn.disabled = true; btn.textContent = "Saving...";
+      new Promise(function (ok) { cv.toBlob(ok, "image/jpeg", 0.9); }).then(function (blob) {
+        var path = id + "/" + GHDB.uuid() + ".jpg";
+        return uploadBlob(PHOTO_BUCKET, path, blob).then(function () {
+          var url = sb.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+          return sb.from("artist_photos").update({ url: url, path: path }).eq("id", ph.id).then(must).then(function () { ph.url = url; ph.path = path; });
+        });
+      }).then(function () { close(); savePhotoOrder(id, photos); toast("Framing saved"); })
+        .catch(function (err) { btn.disabled = false; btn.textContent = "Save framing"; fail(err); });
+    });
   }
 
   function savePhotoOrder(id, photos) {
