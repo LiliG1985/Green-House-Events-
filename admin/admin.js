@@ -1094,7 +1094,8 @@
     if (q.get("add")) slideState.target = q.get("add");
     app.innerHTML = '<div class="pagehead"><div><h1>Slides</h1><p class="muted">Your proposal slide library. Tick slides, then add them to a proposal.</p></div>' +
       '<div class="toolbar"><a class="btn" href="#/slides/new">+ Create slide</a><label class="btn primary" for="slideUpload">+ Upload slides<input type="file" id="slideUpload" accept="image/*" multiple hidden></label></div></div>' +
-      '<div class="toolbar"><input type="text" id="sQ" placeholder="Search slides or act names" value="' + esc(slideState.q) + '">' +
+      '<div class="toolbar"><select id="sSrc" title="Where to pick slides from"><option value="">Slide library</option></select>' +
+      '<input type="text" id="sQ" placeholder="Search slides or act names" value="' + esc(slideState.q) + '">' +
       '<select id="sCat">' + slideCatOptions(slideState.cat, true) + "</select>" +
       '<span class="count" id="sCount"></span></div>' +
       '<label class="dropzone" id="slideDrop">Drag slide images here (PNG or JPG exported from Canva)</label><br>' +
@@ -1102,7 +1103,27 @@
       '<div class="selbar" id="selBar" hidden><span id="selCount"></span><select id="selTarget"></select>' +
       '<button class="btn primary" type="button" id="selAdd">Add to proposal</button><button class="btn" type="button" id="selClear">Clear</button></div>';
     var all = [];
+    slideState.src = slideState.src || "";
+    function setSrcUi() {
+      var pre = !!slideState.src;
+      $("#sCat").hidden = pre; $("#slideDrop").hidden = pre;
+      $("#slideDrop").nextElementSibling.hidden = pre;
+      document.querySelector(".pagehead .toolbar").hidden = pre;
+      document.querySelector(".pagehead p.muted").textContent = pre
+        ? "Pages from a pre-built proposal. Tick the ones you need, then add them to a proposal. You can mix them with library slides."
+        : "Your proposal slide library. Tick slides, then add them to a proposal.";
+    }
+    sb.from("proposals").select("id,title,is_template").eq("is_template", true).order("title").then(function (r) {
+      if (r.error || !r.data || !r.data.length) { if (slideState.src) { slideState.src = ""; } $("#sSrc").hidden = !!(r.error || !(r.data || []).length); return; }
+      $("#sSrc").innerHTML = '<option value="">Slide library</option><optgroup label="Pre-built proposals">' +
+        r.data.map(function (p) { return '<option value="' + p.id + '"' + (p.id === slideState.src ? " selected" : "") + ">" + esc(p.title) + "</option>"; }).join("") + "</optgroup>";
+    });
     function load() {
+      setSrcUi();
+      if (slideState.src) {
+        return sb.from("proposal_slides").select("position,slides(id,title,category,url,path,sort_order,created_at,artist_id,video_url,proposal_id,artists(name,slug))").eq("proposal_id", slideState.src).order("position")
+          .then(function (r) { if (r.error) throw r.error; all = r.data.filter(function (x) { return x.slides; }).map(function (x) { x.slides._pre = true; return x.slides; }); draw(); });
+      }
       return hasPropCol().then(function (hp) {
       var q = function (cols) { return libOnly(sb.from("slides").select(cols), hp).order("sort_order").order("created_at").range(0, 4999); };
       return q("id,title,category,url,path,sort_order,created_at,artist_id,video_url,artists(name,slug)")
@@ -1114,17 +1135,17 @@
       var ql = slideState.q.toLowerCase();
       var rows = all.filter(function (x) {
         var hay = ((x.title || "") + " " + (x.artists ? x.artists.name : "")).toLowerCase();
-        return (!slideState.cat || x.category === slideState.cat) && (!ql || hay.indexOf(ql) >= 0);
+        return (slideState.src || !slideState.cat || x.category === slideState.cat) && (!ql || hay.indexOf(ql) >= 0);
       });
-      $("#sCount").textContent = rows.length + " of " + all.length + " slides";
+      $("#sCount").textContent = rows.length + " of " + all.length + (slideState.src ? " pages" : " slides");
       $("#slideGrid").innerHTML = rows.length ? rows.map(function (x) {
         var on = !!slideState.selected[x.id];
         return '<div class="slide' + (on ? " on" : "") + '" data-id="' + x.id + '"><button type="button" class="slide-pick" data-pick="' + x.id + '" aria-label="Select slide">' +
           '<img loading="lazy" src="' + esc(x.url) + '" alt=""><span class="tick">' + (on ? "&#10003;" : "") + "</span></button>" +
           '<div class="slide-meta"><input type="text" value="' + esc(x.title) + '" data-title="' + x.id + '" aria-label="Slide title">' +
-          '<select data-cat="' + x.id + '">' + slideCatOptions(x.category, false) + "</select>" + videoField(x) +
-          (x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<span class="small muted">No act linked</span>') +
-          '<a class="linkbtn" href="#/slides/edit/' + x.id + '">Edit</a><button type="button" class="linkbtn del" data-del="' + x.id + '" title="Delete slide">Delete</button></div></div>';
+          (x._pre ? "" : '<select data-cat="' + x.id + '">' + slideCatOptions(x.category, false) + "</select>") + videoField(x) +
+          (x._pre ? (x.proposal_id ? '<span class="small muted">Pre-built page</span>' : '<span class="small muted">Library slide</span>') : x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<span class="small muted">No act linked</span>') +
+          '<a class="linkbtn" href="#/slides/edit/' + x.id + '">Edit</a>' + (x._pre ? "" : '<button type="button" class="linkbtn del" data-del="' + x.id + '" title="Delete slide">Delete</button>') + "</div></div>";
       }).join("") : '<p class="muted center">No slides yet. Upload your proposal slides to get started.</p>';
       drawSel();
     }
@@ -1189,6 +1210,7 @@
     load().catch(fail); loadTargets();
     $("#sQ").addEventListener("input", function (e) { slideState.q = e.target.value; draw(); });
     $("#sCat").addEventListener("change", function (e) { slideState.cat = e.target.value; draw(); });
+    $("#sSrc").addEventListener("change", function (e) { slideState.src = e.target.value; $("#slideGrid").innerHTML = '<p class="muted">Loading&hellip;</p>'; load().catch(fail); });
     $("#slideUpload").addEventListener("change", function (e) { upload(e.target.files); e.target.value = ""; });
     var dz = $("#slideDrop");
     dz.addEventListener("dragover", function (e) { e.preventDefault(); dz.classList.add("over"); });
@@ -1199,7 +1221,7 @@
     var grid = $("#slideGrid");
     grid.addEventListener("click", function (e) {
       var pick = e.target.closest("[data-pick]");
-      if (pick) { var id = pick.getAttribute("data-pick"); if (slideState.selected[id]) delete slideState.selected[id]; else slideState.selected[id] = 1; draw(); return; }
+      if (pick) { var id = pick.getAttribute("data-pick"); if (slideState.selected[id]) delete slideState.selected[id]; else slideState.selected[id] = Date.now() + Math.random(); draw(); return; }
       var del = e.target.closest("[data-del]");
       if (del) {
         var sid = del.getAttribute("data-del"), x = all.filter(function (y) { return y.id === sid; })[0];
@@ -1220,7 +1242,8 @@
     });
     $("#selClear").addEventListener("click", function () { slideState.selected = {}; draw(); });
     $("#selAdd").addEventListener("click", function () {
-      var ids = all.filter(function (x) { return slideState.selected[x.id]; }).map(function (x) { return x.id; });
+      // In the order you ticked them, across the library and any pre-built proposals.
+      var ids = Object.keys(slideState.selected).sort(function (p, q) { return slideState.selected[p] - slideState.selected[q]; });
       addSlidesToProposal(ids, $("#selTarget").value).then(function (pid) {
         slideState.selected = {}; location.hash = "#/proposals/" + pid;
       }).catch(function (e) { if (e) fail(e); });
@@ -1409,7 +1432,8 @@
       var isTpl = !!p.is_template;
       if (isTpl) propTab = "prebuilt"; else propTab = "client";
       var pickBar = isTpl && items.length ? '<section class="panel pick-panel" id="pickPanel"><h2>Pick slides for a client</h2>' +
-        '<p class="note">Tick the slides you need below, then add them to a new proposal or one you&rsquo;ve already started. They keep the order they have here.</p>' +
+        '<p class="note">Send the whole thing, or tick just the slides you need below and add them to a new proposal or one you&rsquo;ve already started. Slides keep the order they have here.</p>' +
+        '<p><button type="button" class="btn primary" id="useWhole">Use the full proposal for a client</button></p>' +
         '<div class="toolbar"><button type="button" class="btn small" id="pickAll">Tick all</button><button type="button" class="btn small" id="pickNone">Untick all</button>' +
         '<span class="count" id="pickCount">0 ticked</span><select id="pickTarget"><option value="__new">Into a new proposal&hellip;</option></select>' +
         '<button type="button" class="btn primary" id="pickGo" disabled>Add ticked slides</button></div></section>' : "";
@@ -1459,6 +1483,10 @@
           (r.data || []).filter(function (x) { return !x.is_template; }).forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = "Add to: " + x.title; $("#pickTarget").appendChild(o); });
         });
         $("#prSlides").addEventListener("change", function (e) { if (e.target.hasAttribute("data-pick-slide")) refreshPick(); });
+        $("#useWhole").addEventListener("click", function () {
+          $all("[data-pick-slide]").forEach(function (c) { c.checked = true; }); refreshPick();
+          $("#pickTarget").value = "__new"; $("#pickGo").click();
+        });
         $("#pickAll").addEventListener("click", function () { $all("[data-pick-slide]").forEach(function (c) { c.checked = true; }); refreshPick(); });
         $("#pickNone").addEventListener("click", function () { $all("[data-pick-slide]").forEach(function (c) { c.checked = false; }); refreshPick(); });
         $("#pickGo").addEventListener("click", function () {
