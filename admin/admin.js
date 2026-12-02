@@ -566,7 +566,7 @@
       app.innerHTML = '<div class="pagehead"><div><a href="#/applications" class="small">&larr; All applications</a><h1>' + esc(isSup ? (x.company || x.full_name) : (x.act_name || x.full_name)) + '</h1><span class="pill ' + x.status + '">' + x.status + "</span>" + (isSup ? ' <span class="pill hidden">Supplier</span>' : isCrew ? ' <span class="pill hidden">Event crew</span>' : "") +
         (x.welcomed_at ? ' <span class="pill welcomed">&#10003; Welcome sent ' + fmtDate(x.welcomed_at) + "</span>" : "") + "</div>" +
         '<div class="toolbar">' + (x.cv_path ? '<button class="btn primary" type="button" id="cvBtn">Open CV</button>' : "") + (isPrivate ? '<span id="crewLinkSlot"></span>' : "") + (isPrivate ? '<span class="muted small">' + (isCrew ? "Crew" : "Suppliers") + ' stay private in the dashboard and are never added to the website.</span>'
-          : x.artist_id ? '<a class="btn primary" href="#/artists/' + x.artist_id + '">Open artist profile</a>' : '<button class="btn primary" id="convertBtn" type="button">Create artist profile</button>') + "</div></div>" +
+          : (x.artist_id ? '<a class="btn primary" href="#/artists/' + x.artist_id + '">Open artist profile</a>' : '<button class="btn primary" id="convertBtn" type="button">Create artist profile</button>') + '<span id="crewLinkSlot"></span>') + "</div></div>" +
         '<section class="panel"><h2>Photos</h2><div class="photos" id="appPhotos">' + (x.photos && x.photos.length ? '<p class="muted">Loading photos&hellip;</p>' : '<p class="muted">No ' + (isCrew ? "photo" : "photos") + " sent.</p>") + "</div></section>" +
         '<section class="panel private"><h2>Details <span class="lock">Private</span></h2><dl class="facts">' +
         facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + (f[1] ? (f[0] === "Email" ? '<a href="mailto:' + esc(f[1]) + '">' + esc(f[1]) + "</a>" : linkify(f[1])) : '<span class="muted">-</span>') + "</dd>"; }).join("") +
@@ -640,10 +640,10 @@
         slot.innerHTML = '<button class="btn primary" type="button" id="toSupBtn">Add to supplier list</button>';
         $("#toSupBtn").addEventListener("click", function () { addSupplierFromApplication(x, this); });
       });
-      if (isCrew) sb.from("crew").select("id").eq("application_id", x.id).limit(1).then(function (c) {
+      if (!isSup) sb.from("crew").select("id").eq("application_id", x.id).limit(1).then(function (c) {
         var slot = $("#crewLinkSlot"); if (!slot) return;
-        if (!c.error && c.data && c.data[0]) { slot.innerHTML = '<a class="btn primary" href="#/crew/' + c.data[0].id + '">Open on crew roster</a>'; return; }
-        slot.innerHTML = '<button class="btn primary" type="button" id="toCrewBtn">Add to crew roster</button>';
+        if (!c.error && c.data && c.data[0]) { slot.innerHTML = '<a class="btn' + (isCrew ? " primary" : "") + '" href="#/crew/' + c.data[0].id + '">Open on Crew &amp; Staff</a>'; return; }
+        slot.innerHTML = '<button class="btn' + (isCrew ? " primary" : "") + '" type="button" id="toCrewBtn" title="Adds them to your private Crew &amp; Staff roster (freelance performers, dancers, circus artists and event crew). Never shown on the website.">' + (isCrew ? "Add to crew roster" : "Add to freelance Crew &amp; Staff") + "</button>";
         $("#toCrewBtn").addEventListener("click", function () { addCrewFromApplication(x, this); });
       });
     });
@@ -692,7 +692,8 @@
   // ---------- crew & staffing roster (private) ----------
   var CREW_STATUS = [["potential", "Potential"], ["active", "Active"], ["inactive", "Inactive"], ["do_not_use", "Do not use"]];
   var CREW_ROLES = ["Stage Manager", "Project Manager", "Account Manager", "Production Manager", "Event Manager / Coordinator", "Show Caller", "Artist Liaison",
-    "Technical Manager", "Runner", "Hostess / Host", "Promotional Staff", "Waiter / Waitress", "Bartender", "Usher", "Security", "Driver", "Technician", "Other"];
+    "Technical Manager", "Runner", "Freelance Performer", "Dancer", "Circus Artist", "Acrobat", "Aerialist", "Fire Performer", "LED Performer", "Stilt Walker",
+    "Juggler", "Contortionist", "Walkabout / Costume Character", "Model", "Hostess / Host", "Promotional Staff", "Waiter / Waitress", "Bartender", "Usher", "Security", "Driver", "Technician", "Other"];
   var crewState = { q: "", status: "active", role: "", kind: "" };
   function crewLabel(s) { var f = CREW_STATUS.filter(function (c) { return c[0] === s; })[0]; return f ? f[1] : s; }
   function noCrewTable(e) { return e && /crew/.test(e.message || "") && /exist|schema cache|relation/i.test(e.message || ""); }
@@ -860,10 +861,13 @@
   function addCrewFromApplication(x, btn) {
     btn.disabled = true; btn.textContent = "Adding...";
     var cid;
-    sb.from("crew").insert({ full_name: x.full_name, kind: "freelancer", status: "potential", role: x.service_type, experience_years: x.experience_years || null,
+    var perf = x.applicant_type !== "crew", label = btn.textContent;
+    var links = [x.portfolio_link, x.video_links, x.audio_link, x.website].filter(Boolean).join("\n");
+    sb.from("crew").insert({ full_name: x.full_name, kind: "freelancer", status: "potential", role: perf ? "Freelance Performer" : x.service_type, experience_years: x.experience_years || null,
       availability: x.availability || null, visa_status: x.visa_status || null, email: x.email, phone: x.phone, based_in: x.based_in, languages: x.languages,
-      skills: x.skills, linkedin: x.linkedin || null, social: x.social, portfolio_link: x.portfolio_link, application_id: x.id,
-      notes: x.bio ? "From their application:\n" + x.bio : null }).select("id").single().then(function (r) {
+      skills: perf ? [x.category && x.category !== "Other" ? x.category : "", x.skills].filter(Boolean).join("; ") : x.skills,
+      linkedin: x.linkedin || null, social: x.social, portfolio_link: perf ? links || null : x.portfolio_link, application_id: x.id,
+      notes: [perf && x.act_name ? "Act name on application: " + x.act_name : "", x.bio ? "From their application:\n" + x.bio : ""].filter(Boolean).join("\n\n") || null }).select("id").single().then(function (r) {
       if (noCrewTable(r.error)) throw new Error("Run the add-crew-roster SQL in Supabase first, then try again.");
       return must(r);
     }).then(function (row) {
@@ -880,7 +884,7 @@
       return chain.then(function () { return Object.keys(upd).length ? sb.from("crew").update(upd).eq("id", cid).then(must) : null; });
     }).then(function () { return x.status === "new" ? sb.from("applications").update({ status: "shortlisted" }).eq("id", x.id).then(must) : null; })
       .then(function () { refreshBadge(); toast("Added to the crew roster as Potential"); location.hash = "#/crew/" + cid; })
-      .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = "Add to crew roster"; });
+      .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = label; });
   }
 
   // ---------- supplier list (private) ----------
