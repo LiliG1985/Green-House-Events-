@@ -1294,9 +1294,10 @@
     app.innerHTML = '<div class="pagehead"><div><h1>Proposals</h1><p class="muted">' + (tpl
         ? "Pre-built proposals are full proposals you keep on file. Open one and tick just the slides you need for a client."
         : "Build a proposal from your slide library, download it as a PDF or send the client a private link.") + "</p></div>" +
-      '<div class="toolbar">' + (tpl ? '<label class="btn" for="tplPdf">Upload a proposal PDF<input type="file" id="tplPdf" accept="application/pdf" hidden></label>' : "") +
+      '<div class="toolbar">' + (tpl ? '<label class="btn" for="tplPdf">Upload from laptop<input type="file" id="tplPdf" accept="application/pdf,image/*" multiple hidden></label>' : "") +
       '<button class="btn primary" type="button" id="newProp">' + (tpl ? "+ New pre-built proposal" : "+ New proposal") + "</button></div></div>" +
       '<div class="tabs" id="propTabs"><button type="button" data-pt="client" class="' + (tpl ? "" : "on") + '">Client proposals</button><button type="button" data-pt="prebuilt" class="' + (tpl ? "on" : "") + '">Pre-built proposals</button></div>' +
+      (tpl ? '<label class="dropzone big-drop" id="tplDrop">Drop a proposal here to save it as a pre-built proposal<br><span class="small">A PDF (every page becomes a slide) or a set of slide images (JPG / PNG, put in order by file name). Or click to choose from your laptop.</span><input type="file" id="tplDropIn" accept="application/pdf,image/*" multiple hidden></label>' : "") +
       '<div id="tplProgress"></div><div id="propList"><p class="muted">Loading&hellip;</p></div>';
     $("#propTabs").addEventListener("click", function (ev) { var t = ev.target.getAttribute("data-pt"); if (t && t !== propTab) { propTab = t; viewProposals(); } });
     $("#newProp").addEventListener("click", function () {
@@ -1308,7 +1309,10 @@
         return must(r);
       }).then(function (r) { location.hash = "#/proposals/" + r.id; }).catch(fail);
     });
-    if (tpl) $("#tplPdf").addEventListener("change", function (ev) { var f = ev.target.files[0]; ev.target.value = ""; if (f) importProposalPdf(f); });
+    if (tpl) {
+      $("#tplPdf").addEventListener("change", function (ev) { var f = Array.prototype.slice.call(ev.target.files); ev.target.value = ""; if (f.length) importToPrebuilt(f); });
+      wireDrop($("#tplDrop"), $("#tplDropIn"), function (f) { importToPrebuilt(f); });
+    }
     var hasSent = true, hasTpl = true, cols = "id,title,client,event_date,shared,updated_at,proposal_slides(count)";
     var base = function (c) { return sb.from("proposals").select(c).order("updated_at", { ascending: false }).range(0, 999); };
     base(cols + ",sent_at,is_template")
@@ -1352,45 +1356,101 @@
     });
     return pdfjsReady;
   }
-  function importProposalPdf(file) {
-    var name = prompt("Name for this pre-built proposal:", file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim());
-    if (!name) return;
-    var box = $("#tplProgress"), say = function (t) { box.innerHTML = '<section class="panel"><p><strong>' + esc(name) + "</strong>: " + t + "</p></section>"; };
-    say("reading the PDF&hellip;");
-    var pid, total = 0;
-    Promise.all([loadPdfJs(), hasPropCol()]).then(function (r) {
+  // Turns PDFs (one page each) and slide images into pages of a pre-built proposal.
+  // With pid it adds to the end of that proposal; without, it makes a new pre-built proposal.
+  function importToPrebuilt(fileList, pid, box) {
+    var all = Array.prototype.slice.call(fileList || []);
+    var files = all.filter(function (f) { return /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) || /^image\//.test(f.type); })
+      .sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }); });
+    var skipped = all.length - files.length;
+    if (!files.length) { toast(skipped ? "Those files can't be read here. Export the deck from Canva or PowerPoint as a PDF (or JPG/PNG pages) and drop that in." : "No files", true); return; }
+    var name = null;
+    if (!pid) {
+      name = prompt("Name for this pre-built proposal:", files[0].name.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").replace(/[_-]+/g, " ").trim());
+      if (!name) return;
+    }
+    box = box || $("#tplProgress");
+    var say = function (t) { box.innerHTML = '<section class="panel"><p><strong>' + esc(name || "Adding pages") + "</strong>: " + t + "</p></section>"; };
+    var toJpg = function (c) { return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.88); }); };
+    var imgCanvas = function (file) {
+      return new Promise(function (ok, bad) {
+        var u = URL.createObjectURL(file), im = new Image();
+        im.onload = function () {
+          var sc = Math.min(1, 1920 / im.naturalWidth, 2400 / im.naturalHeight), c = document.createElement("canvas");
+          c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc);
+          var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(u); ok(c);
+        };
+        im.onerror = function () { URL.revokeObjectURL(u); bad(new Error("Couldn't read " + file.name)); };
+        im.src = u;
+      });
+    };
+    var pos = 0, saved = 0, title = name, stamp = Date.now().toString(36), needPdf = files.some(function (f) { return !/^image\//.test(f.type); });
+    say("getting ready&hellip;");
+    Promise.all([needPdf ? loadPdfJs() : null, hasPropCol()]).then(function (r) {
       if (!r[1]) throw new Error("Run the add-one-off-slides SQL in Supabase first, then try again.");
-      return file.arrayBuffer().then(function (buf) { return r[0].getDocument({ data: buf }).promise; });
-    }).then(function (pdf) {
-      total = pdf.numPages;
-      return sb.from("proposals").insert({ title: name, is_template: true }).select("id").single().then(function (r) {
-        if (r.error && /is_template/.test(r.error.message || "")) throw new Error("Run the add-prebuilt-proposals SQL in Supabase first, then try again.");
-        return must(r);
-      }).then(function (row) {
-        pid = row.id;
-        var stamp = Date.now().toString(36), chain = Promise.resolve();
-        for (var n = 1; n <= total; n++) (function (n) {
-          chain = chain.then(function () {
-            say("saving page " + n + " of " + total + "&hellip;");
-            return pdf.getPage(n).then(function (page) {
-              var v = page.getViewport({ scale: 1 }), scale = Math.min(1920 / v.width, 2400 / v.height), vp = page.getViewport({ scale: scale });
-              var c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-              var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-              return page.render({ canvasContext: g, viewport: vp }).promise.then(function () {
-                return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.88); });
-              });
-            }).then(function (blob) {
-              var path = "tpl/" + pid + "/p" + String(n).padStart(3, "0") + "-" + stamp + ".jpg";
-              return uploadBlob(SLIDE_BUCKET, path, blob).then(function () {
-                return sb.from("slides").insert({ title: name + " – page " + n, path: path, url: sb.storage.from(SLIDE_BUCKET).getPublicUrl(path).data.publicUrl, proposal_id: pid, sort_order: 0 }).select("id").single().then(must);
-              }).then(function (sl) { return sb.from("proposal_slides").insert({ proposal_id: pid, slide_id: sl.id, position: n - 1 }).then(must); });
-            });
+      var lib = r[0];
+      var getPid = pid ? Promise.all([
+          sb.from("proposals").select("title").eq("id", pid).single().then(must),
+          sb.from("proposal_slides").select("position").eq("proposal_id", pid).order("position", { ascending: false }).limit(1).then(must)
+        ]).then(function (x) { title = x[0].title; pos = x[1].length ? x[1][0].position + 1 : 0; return pid; })
+        : sb.from("proposals").insert({ title: name, is_template: true }).select("id").single().then(function (r) {
+            if (r.error && /is_template/.test(r.error.message || "")) throw new Error("Run the add-prebuilt-proposals SQL in Supabase first, then try again.");
+            return must(r).id;
           });
-        })(n);
+      return getPid.then(function (id) {
+        pid = id;
+        var savePage = function (canvas) {
+          return toJpg(canvas).then(function (blob) {
+            var n = pos + 1, path = "tpl/" + pid + "/p" + String(n).padStart(3, "0") + "-" + stamp + ".jpg";
+            return uploadBlob(SLIDE_BUCKET, path, blob).then(function () {
+              return sb.from("slides").insert({ title: title + " – page " + n, path: path, url: sb.storage.from(SLIDE_BUCKET).getPublicUrl(path).data.publicUrl, proposal_id: pid, sort_order: 0 }).select("id").single().then(must);
+            }).then(function (sl) { return sb.from("proposal_slides").insert({ proposal_id: pid, slide_id: sl.id, position: pos }).then(must); })
+              .then(function () { pos++; saved++; });
+          });
+        };
+        var chain = Promise.resolve();
+        files.forEach(function (f, fi) {
+          var label = files.length > 1 ? " (file " + (fi + 1) + " of " + files.length + ")" : "";
+          if (/^image\//.test(f.type)) {
+            chain = chain.then(function () { say("saving " + esc(f.name) + label + "&hellip;"); return imgCanvas(f).then(savePage); });
+          } else {
+            chain = chain.then(function () {
+              say("reading " + esc(f.name) + label + "&hellip;");
+              return f.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }).then(function (pdf) {
+                var c2 = Promise.resolve();
+                for (var n = 1; n <= pdf.numPages; n++) (function (n) {
+                  c2 = c2.then(function () {
+                    say("saving page " + n + " of " + pdf.numPages + label + "&hellip;");
+                    return pdf.getPage(n).then(function (page) {
+                      var v = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(1920 / v.width, 2400 / v.height) });
+                      var c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+                      var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+                      return page.render({ canvasContext: g, viewport: vp }).promise.then(function () { return savePage(c); });
+                    });
+                  });
+                })(n);
+                return c2;
+              });
+            });
+          }
+        });
         return chain;
       });
-    }).then(function () { toast(total + " pages saved"); box.innerHTML = ""; location.hash = "#/proposals/" + pid; })
-      .catch(function (err) { box.innerHTML = ""; fail(err); if (pid) { propTab = "prebuilt"; location.hash = "#/proposals/" + pid; } });
+    }).then(function () {
+      box.innerHTML = "";
+      toast(saved + " page" + (saved === 1 ? "" : "s") + " added" + (skipped ? " (" + skipped + " file" + (skipped > 1 ? "s" : "") + " skipped: export as PDF or JPG first)" : ""));
+      if (location.hash === "#/proposals/" + pid) viewProposal(pid, window.scrollY); else location.hash = "#/proposals/" + pid;
+    }).catch(function (err) {
+      box.innerHTML = ""; fail(err);
+      if (pid) { propTab = "prebuilt"; if (location.hash === "#/proposals/" + pid) viewProposal(pid); else location.hash = "#/proposals/" + pid; }
+    });
+  }
+  function wireDrop(dz, input, onFiles) {
+    input.addEventListener("change", function () { var f = input.files; if (f && f.length) onFiles(Array.prototype.slice.call(f)); input.value = ""; });
+    ["dragenter", "dragover"].forEach(function (t) { dz.addEventListener(t, function (e) { e.preventDefault(); dz.classList.add("over"); }); });
+    dz.addEventListener("dragleave", function () { dz.classList.remove("over"); });
+    dz.addEventListener("drop", function (e) { e.preventDefault(); dz.classList.remove("over"); onFiles(e.dataTransfer.files); });
   }
 
   function markSent(id, on) {
@@ -1463,7 +1523,9 @@
             '<button type="button" data-mv="1" data-i="' + i + '"' + (i === items.length - 1 ? " disabled" : "") + ' title="Move later">&rarr;</button>' +
             '<button type="button" class="del" data-rm="' + i + '" title="Remove from proposal">&#10005;</button></span></div></div>';
         }).join("") + "</div>" : '<p class="muted">No slides yet. <a href="#/slides?add=' + p.id + '">Choose slides from your library</a>.</p>') +
-        '</section><div class="actions"><span class="spacer"></span><button class="btn danger" type="button" id="prDelete">Delete proposal</button></div>';
+        '</section>' + (isTpl ? '<section class="panel"><label class="dropzone big-drop" id="tplAddDrop">Drop more pages here to add them to the end of this proposal<br><span class="small">PDF or JPG / PNG slide images from your laptop. Or click to choose files.</span><input type="file" id="tplAddIn" accept="application/pdf,image/*" multiple hidden></label><div id="tplAddProgress"></div></section>' : "") +
+        '<div class="actions"><span class="spacer"></span><button class="btn danger" type="button" id="prDelete">Delete proposal</button></div>';
+      if (isTpl) wireDrop($("#tplAddDrop"), $("#tplAddIn"), function (f) { importToPrebuilt(f, id, $("#tplAddProgress")); });
 
       $("#prSave").addEventListener("click", function () {
         sb.from("proposals").update({ title: val("prTitle") || "Untitled proposal", client: val("prClient"), event_date: val("prDate"), notes: val("prNotes") }).eq("id", id).then(must)
