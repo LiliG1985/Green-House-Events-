@@ -295,7 +295,7 @@
       '<label class="field">Languages<input type="text" id="pLang" value="' + esc(p.languages || "") + '"></label>' +
       '<label class="field">Rates<input type="text" id="pRates" value="' + esc(p.rates || "") + '"></label>' +
       '<label class="field span2">Notes<textarea id="pNotes">' + esc(p.notes || "") + "</textarea></label>" +
-      "</div></section>" +
+      "</div>" + (id ? '<div id="artistWelcome"></div>' : "") + "</section>" +
 
       '<div class="actions"><button class="btn primary" type="submit" id="saveBtn">' + (id ? "Save changes" : "Create artist") + "</button>" +
       '<a class="btn" href="#/artists">Cancel</a><span class="spacer"></span>' +
@@ -308,6 +308,7 @@
     $("#aSubgroupSel").addEventListener("change", syncGroup);
     $("#aCategory").addEventListener("change", function (e) { $("#aSubgroupSel").innerHTML = sgOptions(e.target.value, ""); syncGroup(); });
     $("#artistForm").addEventListener("submit", function (e) { e.preventDefault(); saveArtist(id, a); });
+    if (id) artistWelcome(id, a, p);
     if (!id) $("#saveSlideBtn").addEventListener("click", function () { if ($("#artistForm").reportValidity()) saveArtist(null, a, true); });
     if (id) {
       $("#deleteBtn").addEventListener("click", function () { deleteArtist(id, a.name, photos); });
@@ -741,6 +742,44 @@
     return d.length > 6 ? d : null;
   }
   function waLink(p, text) { var d = waNumber(p); return d ? "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "") : null; }
+  // Welcome WhatsApp on an artist's profile. The "introduction made" date is kept on their
+  // application when they came from one, otherwise on their private details.
+  function artistWelcome(id, a, p) {
+    var box = $("#artistWelcome"); if (!box) return;
+    sb.from("applications").select("id,full_name,welcomed_at").eq("artist_id", id).order("created_at", { ascending: false }).limit(1).then(function (r) {
+      var appRow = !r.error && r.data && r.data[0] ? r.data[0] : null;
+      var sentAt = appRow ? appRow.welcomed_at : p.welcomed_at;
+      var who = { full_name: (appRow && appRow.full_name) || p.legal_name || a.name, applicant_type: "performer" };
+      var phone = function () { return val("pPhone") || p.phone || ""; };
+      var draw = function () {
+        box.innerHTML = '<div class="welcome-box"><h3>Welcome message</h3>' +
+          (waNumber(phone()) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(phone()) + '. You can edit it first.</p>' +
+            '<textarea id="aWelcomeText" rows="4">' + esc(welcomeText(who)) + '</textarea><a class="btn primary" id="aWelcomeBtn" href="#" target="_blank" rel="noopener">' + (sentAt ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
+            '<p class="welcome-status">' + (sentAt ? "&#10003; Introduction made: welcome sent on " + fmtDate(sentAt) + ' &middot; <a href="#" id="aWelcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="aWelcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
+            : '<p class="muted small">Add their phone / WhatsApp number above to send them a welcome message.</p>') + "</div>";
+        var b = $("#aWelcomeBtn");
+        if (b) {
+          var setWa = function () { b.href = waLink(phone(), $("#aWelcomeText").value); };
+          setWa(); $("#aWelcomeText").addEventListener("input", setWa);
+          b.addEventListener("click", function () { mark(true); });
+        }
+        if ($("#aWelcomeMark")) $("#aWelcomeMark").addEventListener("click", function (e) { e.preventDefault(); mark(true); });
+        if ($("#aWelcomeUndo")) $("#aWelcomeUndo").addEventListener("click", function (e) { e.preventDefault(); mark(false); });
+      };
+      var mark = function (on) {
+        var when = on ? new Date().toISOString() : null;
+        var q = appRow ? sb.from("applications").update({ welcomed_at: when }).eq("id", appRow.id)
+          : sb.from("artist_private").update({ welcomed_at: when }).eq("artist_id", id);
+        q.then(function (res) {
+          if (res.error && /welcomed_at/.test(res.error.message || "")) { toast("Run the add-artist-welcome SQL in Supabase to record this.", true); return; }
+          must(res); sentAt = when; if (!appRow) p.welcomed_at = when;
+          toast(on ? "Welcome marked as sent" : "Marked as not sent"); setTimeout(draw, on ? 600 : 0);
+        }).catch(fail);
+      };
+      draw();
+      $("#pPhone").addEventListener("change", draw);
+    });
+  }
   function crewWelcomeText(p) {
     var first = String(p.full_name || "").trim().split(/\s+/)[0] || "there";
     return "Hi " + first + ", welcome to Greenhouse Events! You've been added to our freelance " + (p.kind === "staff" ? "team" : "crew and talent roster") + " and we look forward to working with you on upcoming events.\n\nGreenhouse Events Dubai\ngreenhouseeventsuae.com";
