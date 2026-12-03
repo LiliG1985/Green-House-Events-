@@ -35,12 +35,30 @@
     return m ? m[1] : null;
   }
 
+  // SoundCloud, Mixcloud and Spotify links play on the page; anything else opens in a new tab.
+  function audioEmbed(u) {
+    var m;
+    if ((m = String(u).match(/^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^?#\s]+)/i)))
+      return "https://w.soundcloud.com/player/?url=" + encodeURIComponent("https://soundcloud.com" + m[1]) + "&auto_play=true&visual=true&color=%23c9a24a";
+    if ((m = String(u).match(/^https?:\/\/(?:www\.)?mixcloud\.com(\/[^?#\s]+)/i)))
+      return "https://player-widget.mixcloud.com/widget/iframe/?autoplay=1&feed=" + encodeURIComponent(m[1].replace(/\/?$/, "/"));
+    if ((m = String(u).match(/^https?:\/\/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|playlist|episode|show|artist)\/([\w]+)/i)))
+      return "https://open.spotify.com/embed/" + m[1] + "/" + m[2];
+    return null;
+  }
+
   function card(a) {
     if (a.role && a.role.length > 45 && !a.bio) { a = Object.assign({}, a, { bio: a.role, role: "" }); }
     var links = [];
     var vids = a.pub_videos ? a.pub_videos.split(/[\s,]+/).map(safeUrl).filter(Boolean).slice(0, 8) : [];
-    var audio = safeUrl(a.pub_audio), insta = safeUrl(a.pub_instagram), web = safeUrl(a.pub_website);
-    if (audio) links.push('<a href="' + esc(audio) + '" target="_blank" rel="noopener">Listen</a>');
+    var auds = a.pub_audio ? a.pub_audio.split(/[\s,]+/).map(safeUrl).filter(Boolean).slice(0, 8) : [];
+    var insta = safeUrl(a.pub_instagram), web = safeUrl(a.pub_website);
+    if (auds.length) {
+      var playable = auds.filter(audioEmbed);
+      links.push(playable.length
+        ? '<a href="' + esc(playable[0]) + '" class="ram-listen" data-audio="' + esc(playable.join(" ")) + '" target="_blank" rel="noopener">Listen' + (playable.length > 1 ? " &middot; " + playable.length + " mixes" : "") + "</a>"
+        : '<a href="' + esc(auds[0]) + '" target="_blank" rel="noopener">Listen</a>');
+    }
     if (insta) links.push('<a href="' + esc(insta) + '" target="_blank" rel="noopener">Instagram</a>');
     if (web) links.push('<a href="' + esc(web) + '" target="_blank" rel="noopener">Website</a>');
     var videoBtn = "";
@@ -93,20 +111,21 @@
     section.insertAdjacentHTML("beforeend", html);
   }
 
-  function openVideo(list) {
-    var urls = String(list).split(/\s+/).filter(Boolean);
+  function openVideo(list, audio) {
+    var urls = String(list).split(/\s+/).filter(Boolean), word = audio ? "Mix " : "Video ";
     if (!urls.length) return;
-    if (urls.length === 1 && !youTubeId(urls[0])) { window.open(urls[0], "_blank", "noopener"); return; }
+    if (!audio && urls.length === 1 && !youTubeId(urls[0])) { window.open(urls[0], "_blank", "noopener"); return; }
     var m = document.createElement("div"), i = 0;
-    m.className = "ram-video-modal";
+    m.className = "ram-video-modal" + (audio ? " ram-audio-modal" : "");
     m.innerHTML = '<div class="ram-video-wrap"><div class="ram-video-box"><button type="button" class="ram-video-close" aria-label="Close">&times;</button><div class="ram-video-frame"></div></div>' +
       (urls.length > 1 ? '<div class="ram-video-nav"><button type="button" data-step="-1" aria-label="Previous video">&lsaquo;</button>' +
-        urls.map(function (u, n) { return '<button type="button" data-go="' + n + '">Video ' + (n + 1) + "</button>"; }).join("") +
+        urls.map(function (u, n) { return '<button type="button" data-go="' + n + '">' + word + (n + 1) + "</button>"; }).join("") +
         '<button type="button" data-step="1" aria-label="Next video">&rsaquo;</button></div>' : "") + "</div>";
     function show(n) {
       i = (n + urls.length) % urls.length;
-      var id = youTubeId(urls[i]), f = m.querySelector(".ram-video-frame");
-      f.innerHTML = id ? '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0" title="Video ' + (i + 1) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'
+      var id = audio ? null : youTubeId(urls[i]), emb = audio ? audioEmbed(urls[i]) : null, f = m.querySelector(".ram-video-frame");
+      f.innerHTML = emb ? '<iframe src="' + esc(emb) + '" title="' + word + (i + 1) + '" allow="autoplay; encrypted-media; clipboard-write"></iframe>'
+        : id ? '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0" title="Video ' + (i + 1) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'
         : '<a class="ram-video-ext" href="' + esc(urls[i]) + '" target="_blank" rel="noopener">Open video &rarr;</a>';
       Array.prototype.forEach.call(m.querySelectorAll("[data-go]"), function (b) { b.classList.toggle("on", +b.getAttribute("data-go") === i); });
     }
@@ -132,6 +151,7 @@
     '.ram-watch-n{opacity:.75;font-weight:500;margin-left:.3rem}.ram-video-nav{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-top:1rem}' +
     '.ram-video-nav button{background:rgba(4,16,12,.85);color:var(--gold-solid);border:.5px solid var(--gold-solid);font:600 .7rem/1 var(--sans);letter-spacing:1.5px;text-transform:uppercase;padding:.6rem .9rem;cursor:pointer}' +
     '.ram-video-nav button[data-step]{font-size:1.1rem;padding:.4rem .8rem}.ram-video-nav button.on,.ram-video-nav button:hover{background:var(--gold-solid);color:#04100c}' +
+    '.ram-audio-modal .ram-video-wrap{width:min(720px,100%)}.ram-audio-modal .ram-video-box{aspect-ratio:auto;height:min(420px,70vh)}' +
     '.ram-video-close{position:absolute;top:-2.6rem;right:0;background:none;border:0;color:#fff;font-size:2.2rem;cursor:pointer;line-height:1}';
 
   // Every harp act appears in its own Harpists group under Instrumentalists AND
@@ -185,7 +205,9 @@
             return;
           }
           var w = e.target.closest(".ram-watch");
-          if (w) { e.preventDefault(); openVideo(w.getAttribute("data-video")); }
+          if (w) { e.preventDefault(); openVideo(w.getAttribute("data-video")); return; }
+          var l = e.target.closest(".ram-listen");
+          if (l) { e.preventDefault(); openVideo(l.getAttribute("data-audio"), true); }
         });
         document.dispatchEvent(new CustomEvent("gh:roster-ready"));
         // Re-run a hash jump now that the roster is in place.

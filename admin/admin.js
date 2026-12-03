@@ -285,8 +285,8 @@
           '<button class="btn" type="button" id="saveSlideBtn">Create artist &amp; make their slide</button></section>') +
 
       '<section class="panel"><h2>Videos &amp; links</h2><p class="note">Every link is saved privately. Switch one on to show it on the website too.</p>' +
-      '<div class="linkrow"><label class="field">YouTube / video links <span class="hint">One per line. The first one plays on the website.</span><textarea id="pVideos">' + esc(p.video_links || "") + "</textarea></label>" + sw("aShowVideos", a.show_videos, "Show on website") + "</div>" +
-      '<div class="linkrow"><label class="field">SoundCloud / Mixcloud / Spotify<input type="url" id="pAudio" value="' + esc(p.audio_link || "") + '"></label>' + sw("aShowAudio", a.show_audio, "Show on website") + "</div>" +
+      '<div class="linkrow"><label class="field">YouTube / video links <span class="hint">One per line. The first one plays first on the website.</span><textarea id="pVideos">' + esc(p.video_links || "") + "</textarea></label>" + sw("aShowVideos", a.show_videos, "Show on website") + "</div>" +
+      '<div class="linkrow"><label class="field">SoundCloud / Mixcloud / Spotify <span class="hint">One per line. They play on the website with Mix 1, 2, 3 buttons.</span><textarea id="pAudio">' + esc(p.audio_link || "") + "</textarea></label>" + sw("aShowAudio", a.show_audio, "Show on website") + "</div>" +
       '<div class="linkrow"><label class="field">Instagram<input type="text" id="pInstagram" placeholder="@handle or link" value="' + esc(p.instagram || "") + '"></label>' + sw("aShowInstagram", a.show_instagram, "Show on website") + "</div>" +
       '<div class="linkrow"><label class="field">Website<input type="url" id="pWebsite" value="' + esc(p.website || "") + '"></label>' + sw("aShowWebsite", a.show_website, "Show on website") + "</div>" +
       '<div class="linkrow"><label class="field">Portfolio / EPK link <span class="hint">Private, for your team only</span><input type="url" id="pPortfolio" value="' + esc(p.portfolio_link || "") + '"></label><span></span></div>' +
