@@ -8,6 +8,11 @@
     <meta name="keywords" content="contact Greenhouse Events, Dubai event planner contact, luxury event enquiry Dubai, event production contact UAE"/>
     <meta name="robots" content="index, follow"/>
     <link rel="canonical" href="https://greenhouseeventsuae.com/contact.html"/>
+    <link rel="alternate" hreflang="en" href="https://greenhouseeventsuae.com/contact.html"/>
+    <link rel="alternate" hreflang="ar" href="https://greenhouseeventsuae.com/ar/contact.html"/>
+    <link rel="alternate" hreflang="ru" href="https://greenhouseeventsuae.com/ru/contact.html"/>
+    <link rel="alternate" hreflang="fr" href="https://greenhouseeventsuae.com/fr/contact.html"/>
+    <link rel="alternate" hreflang="x-default" href="https://greenhouseeventsuae.com/contact.html"/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://greenhouseeventsuae.com/contact.html"/>
     <meta property="og:title" content="Contact Us | Greenhouse Events Dubai"/>
@@ -353,12 +358,21 @@
             .form-row { grid-template-columns: 1fr; gap: 1.3rem; }
             .contact-info-card { position: static; }
         }
+    
+        .lang-switch { display: flex; gap: 0.15rem; align-items: center; font-family: 'DM Sans', sans-serif; }
+        .lang-switch a { font-size: 0.68rem; letter-spacing: 0.5px; padding: 0.3rem 0.45rem; color: rgba(244,240,232,0.7); text-decoration: none; border: 1px solid transparent; }
+        .lang-switch a:hover { color: #C9A84C; }
+        .lang-switch a.on { color: #C9A84C; border-color: rgba(201,168,76,0.55); }
+        .nav-actions .lang-switch { margin-right: 0.6rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
+        .mobile-menu .lang-switch a { font-size: 0.9rem; padding: 0.45rem 0.7rem; }
+        @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
     </style>
 </head>
 <body>
 
 <!-- MOBILE MENU -->
-<div class="mobile-menu" id="mobileMenu">
+<div class="mobile-menu" id="mobileMenu"><div class="lang-switch ls-mobile" aria-label="Language"><a href="contact.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/contact.html" hreflang="ar" lang="ar">العربية</a><a href="ru/contact.html" hreflang="ru" lang="ru">Русский</a><a href="fr/contact.html" hreflang="fr" lang="fr">Français</a></div>
     <a href="index.html" onclick="closeMobileMenu()">Home</a>
     <a href="our-services.html" onclick="closeMobileMenu()">Our Services</a>
     <a href="private-events.html" onclick="closeMobileMenu()">Private Party &amp; Event Planning</a>
@@ -379,7 +393,7 @@
     <a href="index.html" class="logo-wrap">
         <span class="nav-logo metallic-gold">GREENHOUSE EVENTS DUBAI</span>
     </a>
-    <div class="nav-actions">
+    <div class="nav-actions"><div class="lang-switch ls-nav" aria-label="Language"><a href="contact.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/contact.html" hreflang="ar" lang="ar">العربية</a><a href="ru/contact.html" hreflang="ru" lang="ru">Русский</a><a href="fr/contact.html" hreflang="fr" lang="fr">Français</a></div>
         <a href="https://wa.me/971552537712?text=Hello%20Greenhouse%20Events%2C%20I%20would%20like%20to%20enquire%20about%20your%20services." target="_blank" class="nav-whatsapp">WHATSAPP</a>
         <a href="#contact-form-section" class="nav-cta">ENQUIRE NOW</a>
         <div class="nav-pages" id="navPages">

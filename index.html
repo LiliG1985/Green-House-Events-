@@ -13,6 +13,11 @@
     <meta name="author" content="Greenhouse Events Dubai"/>
     <meta name="robots" content="index, follow"/>
     <link rel="canonical" href="https://greenhouseeventsuae.com/"/>
+    <link rel="alternate" hreflang="en" href="https://greenhouseeventsuae.com/"/>
+    <link rel="alternate" hreflang="ar" href="https://greenhouseeventsuae.com/ar/"/>
+    <link rel="alternate" hreflang="ru" href="https://greenhouseeventsuae.com/ru/"/>
+    <link rel="alternate" hreflang="fr" href="https://greenhouseeventsuae.com/fr/"/>
+    <link rel="alternate" hreflang="x-default" href="https://greenhouseeventsuae.com/"/>
 
     <!-- =====================================================
          OPEN GRAPH (Facebook / WhatsApp / LinkedIn)
@@ -1274,6 +1279,17 @@
             text-shadow: 0 4px 16px rgba(0,0,0,0.9);
         }
 
+        /* --- RAMADAN 2027 RIBBON --- */
+        .ramadan-ribbon { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.9rem; padding: 0.95rem 5vw; text-align: center;
+            background: linear-gradient(90deg, #04100c 0%, #0f3a2a 50%, #04100c 100%); border-top: 1px solid var(--gold-solid); border-bottom: 1px solid var(--gold-solid);
+            color: var(--white-off); font-family: var(--sans, 'DM Sans', sans-serif); font-size: 0.92rem; text-decoration: none; }
+        .ramadan-ribbon strong { font-family: var(--display); font-weight: 700; letter-spacing: 2px; font-size: 0.78rem; text-transform: uppercase; background: var(--gold-metallic); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .ramadan-ribbon .rr-star { color: var(--gold-solid); }
+        .ramadan-ribbon .rr-sep { color: rgba(201,168,76,0.6); }
+        .ramadan-ribbon .rr-go { font-family: var(--display); font-size: 0.7rem; letter-spacing: 1.5px; color: #0b1a18; background: var(--gold-metallic); padding: 0.45rem 1rem; }
+        .ramadan-ribbon:hover .rr-go { filter: brightness(1.08); }
+        @media (max-width: 700px) { .ramadan-ribbon .rr-sep { display: none; } .ramadan-ribbon .rr-text { flex-basis: 100%; font-size: 0.85rem; } }
+
         /* --- FESTIVE & SEASONAL BANNER --- */
         .festive-banner {
             position: relative; display: block;
@@ -1384,16 +1400,26 @@
             transition: transform 0.3s ease;
         }
         .ramadan-banner-cta:hover { transform: translateY(-2px); }
+        a.ramadan-banner-cta { text-decoration: none; }
         @media (max-width: 700px) {
             .ramadan-banner { aspect-ratio: 4 / 5; min-height: 420px; }
             .ramadan-banner-overlay { padding: 2rem 1.3rem; }
         }
+    
+        .lang-switch { display: flex; gap: 0.15rem; align-items: center; font-family: 'DM Sans', sans-serif; }
+        .lang-switch a { font-size: 0.68rem; letter-spacing: 0.5px; padding: 0.3rem 0.45rem; color: rgba(244,240,232,0.7); text-decoration: none; border: 1px solid transparent; }
+        .lang-switch a:hover { color: #C9A84C; }
+        .lang-switch a.on { color: #C9A84C; border-color: rgba(201,168,76,0.55); }
+        .nav-actions .lang-switch { margin-right: 0.6rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
+        .mobile-menu .lang-switch a { font-size: 0.9rem; padding: 0.45rem 0.7rem; }
+        @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
     </style>
 </head>
 <body>
 
 <!-- MOBILE FULL-SCREEN MENU -->
-<div class="mobile-menu" id="mobileMenu" role="navigation" aria-label="Mobile navigation">
+<div class="mobile-menu" id="mobileMenu" role="navigation" aria-label="Mobile navigation"><div class="lang-switch ls-mobile" aria-label="Language"><a href="index.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/index.html" hreflang="ar" lang="ar">العربية</a><a href="ru/index.html" hreflang="ru" lang="ru">Русский</a><a href="fr/index.html" hreflang="fr" lang="fr">Français</a></div>
     <a href="index.html" onclick="closeMobileMenu()">Home</a>
     <a href="our-services.html" onclick="closeMobileMenu()">Our Services</a>
     <a href="private-events.html" onclick="closeMobileMenu()">Private Party &amp; Event Planning</a>
@@ -1420,7 +1446,7 @@
     <a href="index.html" class="logo-wrap" aria-label="Greenhouse Events Dubai Home">
         <span class="nav-logo metallic-gold">GREENHOUSE EVENTS DUBAI</span>
     </a>
-    <div class="nav-actions">
+    <div class="nav-actions"><div class="lang-switch ls-nav" aria-label="Language"><a href="index.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/index.html" hreflang="ar" lang="ar">العربية</a><a href="ru/index.html" hreflang="ru" lang="ru">Русский</a><a href="fr/index.html" hreflang="fr" lang="fr">Français</a></div>
         <a href="https://wa.me/971552537712" target="_blank" rel="noopener noreferrer" class="nav-whatsapp" aria-label="Contact us on WhatsApp">WHATSAPP</a>
         <a href="#contact" class="nav-cta">ENQUIRE NOW</a>
         <div class="nav-pages" id="navPages">
@@ -1468,6 +1494,11 @@
         <span class="metallic-gold">Private Party and Event Planning</span> · <span class="metallic-gold">Corporate Event Management and Production</span> · <span class="metallic-gold">Permanent Space Transformations</span> · <span class="metallic-gold">Staging, Sound and AV Support</span> · <span class="metallic-gold">Local and International Entertainment</span> · <span class="metallic-gold">Wardrobe Curation</span> ·&nbsp;
     </div>
 </div>
+
+<!-- RAMADAN 2027 RIBBON -->
+<a href="ramadan-entertainment-dubai.html" class="ramadan-ribbon" aria-label="Ramadan 2027: now booking Iftar and Suhoor entertainment">
+    <span class="rr-star">&#10022;</span> <strong>Ramadan 2027 &middot; Now Booking</strong> <span class="rr-sep">|</span> <span class="rr-text">Iftar &amp; Suhoor entertainment, decor installations and majlis tents</span> <span class="rr-go">Explore &rarr;</span>
+</a>
 
 <!-- IMAGE MARQUEE -->
 <div class="image-marquee" aria-label="Event photography showcase">
@@ -1639,18 +1670,24 @@
     </div>
 
     <!-- RAMADAN BANNER -->
-    <a href="ramadan.html" class="ramadan-banner" aria-label="Explore Ramadan and Arabic Entertainment">
+    <div class="ramadan-banner" aria-label="Ramadan 2027 entertainment and decor in Dubai">
         <img src="ae-activations-photos/ramadan-banner.jpg" alt="Ramadan entertainment in Dubai: traditional Arabic bands, oud, qanun and dance performers available for Iftar and Ramadan events" loading="lazy"/>
         <div class="ramadan-banner-overlay">
-            <span class="ramadan-banner-badge">Ramadan &amp; Arabic Entertainment</span>
+            <span class="ramadan-banner-badge">Ramadan 2027 &middot; Now Booking</span>
             <h3>Book Your Ramadan Entertainment</h3>
-            <p>Bands, instrumentalists, cultural activations and dance for the holy month. Explore our complete Arabic entertainment roster for Iftar and Suhoor.</p>
-            <span class="ramadan-banner-cta">
-                Explore Arabic Entertainment
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </span>
+            <p>Ramadan is expected to begin around 8 February 2027. Arabic bands, oud and qanun players, Sufi and Tanoura dance, cultural activations, and full Iftar and Suhoor decor installations. The best dates book early.</p>
+            <div class="festive-banner-buttons">
+                <a href="ramadan-entertainment-dubai.html" class="ramadan-banner-cta">
+                    Ramadan Entertainment
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+                <a href="ramadan.html" class="ramadan-banner-cta">
+                    Decor &amp; Installations
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+            </div>
         </div>
-    </a>
+    </div>
 
     <!-- 360 PHOTOBOOTHS -->
     <section id="photobooth" class="photobooth-section" aria-label="Photobooths">

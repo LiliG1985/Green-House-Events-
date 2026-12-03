@@ -8,6 +8,11 @@
     <meta name="keywords" content="entertainment booking Dubai, DJ hire Dubai, singer hire UAE, live band Dubai, circus acts Dubai, dancers Dubai, magicians Dubai, event entertainment UAE, hostess hire Dubai"/>
     <meta name="robots" content="index, follow"/>
     <link rel="canonical" href="https://greenhouseeventsuae.com/entertainment.html"/>
+    <link rel="alternate" hreflang="en" href="https://greenhouseeventsuae.com/entertainment.html"/>
+    <link rel="alternate" hreflang="ar" href="https://greenhouseeventsuae.com/ar/entertainment.html"/>
+    <link rel="alternate" hreflang="ru" href="https://greenhouseeventsuae.com/ru/entertainment.html"/>
+    <link rel="alternate" hreflang="fr" href="https://greenhouseeventsuae.com/fr/entertainment.html"/>
+    <link rel="alternate" hreflang="x-default" href="https://greenhouseeventsuae.com/entertainment.html"/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://greenhouseeventsuae.com/entertainment.html"/>
     <meta property="og:title" content="Entertainment Booking Dubai | Greenhouse Events UAE"/>
@@ -848,12 +853,21 @@
             font-size: clamp(1.7rem, 4vw, 3rem);
             text-shadow: 0 4px 16px rgba(0,0,0,0.9);
         }
+    
+        .lang-switch { display: flex; gap: 0.15rem; align-items: center; font-family: 'DM Sans', sans-serif; }
+        .lang-switch a { font-size: 0.68rem; letter-spacing: 0.5px; padding: 0.3rem 0.45rem; color: rgba(244,240,232,0.7); text-decoration: none; border: 1px solid transparent; }
+        .lang-switch a:hover { color: #C9A84C; }
+        .lang-switch a.on { color: #C9A84C; border-color: rgba(201,168,76,0.55); }
+        .nav-actions .lang-switch { margin-right: 0.6rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
+        .mobile-menu .lang-switch a { font-size: 0.9rem; padding: 0.45rem 0.7rem; }
+        @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
     </style>
 </head>
 <body>
 
 <!-- MOBILE MENU -->
-<div class="mobile-menu" id="mobileMenu">
+<div class="mobile-menu" id="mobileMenu"><div class="lang-switch ls-mobile" aria-label="Language"><a href="entertainment.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/entertainment.html" hreflang="ar" lang="ar">العربية</a><a href="ru/entertainment.html" hreflang="ru" lang="ru">Русский</a><a href="fr/entertainment.html" hreflang="fr" lang="fr">Français</a></div>
     <a href="index.html" onclick="closeMobileMenu()">Home</a>
     <a href="our-services.html" onclick="closeMobileMenu()">Our Services</a>
     <a href="private-events.html" onclick="closeMobileMenu()">Private Party &amp; Event Planning</a>
@@ -874,7 +888,7 @@
 
 <nav>
     <a href="index.html" class="logo-wrap"><span class="nav-logo metallic-gold">GREENHOUSE EVENTS DUBAI</span></a>
-    <div class="nav-actions">
+    <div class="nav-actions"><div class="lang-switch ls-nav" aria-label="Language"><a href="entertainment.html" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="ar/entertainment.html" hreflang="ar" lang="ar">العربية</a><a href="ru/entertainment.html" hreflang="ru" lang="ru">Русский</a><a href="fr/entertainment.html" hreflang="fr" lang="fr">Français</a></div>
         <a href="https://wa.me/971552537712" target="_blank" class="nav-whatsapp">WHATSAPP</a>
         <a href="#contact-bridge" class="nav-cta">ENQUIRE NOW</a>
         <div class="nav-pages" id="navPages">
