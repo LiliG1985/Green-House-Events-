@@ -298,3 +298,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.35rem 1rem; padding: 0.4rem 0.9rem 0.8rem; }
 .sp-grid label { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .sp-grid input { width: auto; margin: 0; accent-color: var(--gold); }
+
+.pill.enq-new { color: var(--gold); } .pill.enq-replied { color: #7fb7e0; } .pill.enq-proposal { color: #c9a0ff; } .pill.enq-booked { color: var(--ok); } .pill.enq-closed { color: var(--muted); }
+.enq-faces { display: inline-flex; vertical-align: middle; } .enq-faces img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--panel); margin-left: -7px; } .enq-faces img:first-child { margin-left: 0; }
+.enq-arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.9rem; }
+.enq-art { display: flex; flex-direction: column; gap: 0.35rem; text-decoration: none; color: inherit; border: 1px solid var(--line); padding: 0.5rem; }
+.enq-art img, .enq-art .enq-noimg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: rgba(255,255,255,0.05); }
+.enq-art strong { font-weight: 600; } .enq-slidecount { font-size: 0.78rem; color: var(--gold); } .enq-slidecount.none { color: var(--muted); }
+.enq-make .btn.big { font-size: 0.85rem; padding: 0.85rem 1.3rem; } .enq-or { color: var(--muted); font-size: 0.85rem; }
+.enq-make .toolbar { flex-wrap: wrap; align-items: center; } .enq-make select { max-width: 260px; }

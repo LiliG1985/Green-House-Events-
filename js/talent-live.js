@@ -47,7 +47,7 @@
     if (firstVideo && safeUrl(firstVideo)) {
       videoBtn = '<button type="button" class="ram-watch" data-video="' + esc(safeUrl(firstVideo)) + '" aria-label="Watch ' + esc(a.name) + '">&#9658; Watch</button>';
     }
-    return '<div class="ram-card">' +
+    return '<div class="ram-card" data-artist-id="' + esc(a.id) + '" data-artist-name="' + esc(a.name) + '">' +
       '<div class="act-photo">' + (a.cover_url ? '<img src="' + esc(src(a.cover_url)) + '" alt="' + esc(a.name + (a.role ? " - " + a.role : "")) + '" loading="lazy">' : "") +
       (a.bio ? '<div class="act-bio-overlay"><p>' + esc(a.bio) + "</p></div>" : "") + videoBtn + "</div>" +
       "<h3>" + esc(a.name) + "</h3>" + (a.role ? '<span class="ram-role">' + esc(a.role) + "</span>" : "") +
@@ -57,7 +57,7 @@
 
   function grid(items, key) {
     var html = '<div class="band-grid ram-grid" data-grid="' + esc(key) + '">' +
-      items.map(function (a, i) { return i < PAGE_SIZE ? card(a) : card(a).replace('<div class="ram-card">', '<div class="ram-card ram-card--more" hidden>'); }).join("") + "</div>";
+      items.map(function (a, i) { return i < PAGE_SIZE ? card(a) : card(a).replace('<div class="ram-card"', '<div class="ram-card ram-card--more" hidden'); }).join("") + "</div>";
     if (items.length > PAGE_SIZE) {
       html += '<div class="band-load-more-wrap"><button class="band-load-more-btn" type="button" data-more="' + esc(key) + '">Show all ' + items.length + "</button></div>";
     }
@@ -167,6 +167,7 @@
           var w = e.target.closest(".ram-watch");
           if (w) { e.preventDefault(); openVideo(w.getAttribute("data-video")); }
         });
+        document.dispatchEvent(new CustomEvent("gh:roster-ready"));
         // Re-run a hash jump now that the roster is in place.
         if (location.hash) { var t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
       });

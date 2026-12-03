@@ -134,6 +134,10 @@
       var b = document.getElementById("newBadge");
       if (!r.error && r.count) { b.textContent = r.count; b.hidden = false; } else b.hidden = true;
     });
+    sb.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new").then(function (r) {
+      var b = document.getElementById("enqBadge"); if (!b) return;
+      if (!r.error && r.count) { b.textContent = r.count; b.hidden = false; } else b.hidden = true;
+    });
   }
 
   // ---------- router ----------
@@ -142,6 +146,8 @@
     var h = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
     $all(".topnav a[data-nav]").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === h[0]); });
     window.scrollTo(0, 0);
+    if (h[0] === "enquiries" && h[1]) return viewEnquiry(h[1]);
+    if (h[0] === "enquiries") return viewEnquiries();
     if (h[0] === "applications" && h[1]) return viewApplication(h[1]);
     if (h[0] === "applications") return viewApplications();
     if (h[0] === "artists" && h[1] === "new") return viewArtist(null);
@@ -982,6 +988,149 @@
     }).then(function () { return x.status === "new" ? sb.from("applications").update({ status: "shortlisted" }).eq("id", x.id).then(must) : null; })
       .then(function () { refreshBadge(); toast("Added to the crew roster as Potential"); location.hash = "#/crew/" + cid; })
       .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = label; });
+  }
+
+  // ---------- website enquiries (artist shortlists) ----------
+  var ENQ_STATUS = [["new", "New"], ["replied", "Replied"], ["proposal", "Proposal made"], ["booked", "Booked"], ["closed", "Closed"]];
+  var enqState = { status: "new" };
+  function enqLabel(s) { var f = ENQ_STATUS.filter(function (c) { return c[0] === s; })[0]; return f ? f[1] : s; }
+  function noEnqTable(err) { return err && /enquiries/.test(err.message || "") && /exist|schema cache|relation/i.test(err.message || ""); }
+  function enqSetup() {
+    app.innerHTML = '<div class="pagehead"><h1>Enquiries</h1></div><section class="panel"><p>One quick step: run <strong>supabase/add-enquiries.sql</strong> in the Supabase SQL editor, then reload this page.</p></section>';
+  }
+  function enqWhen(e) {
+    var bits = [e.event_type, e.event_date ? (/^\d{4}-\d{2}-\d{2}$/.test(e.event_date) ? fmtDate(e.event_date) : e.event_date) : ""].filter(Boolean);
+    return bits.join(" &middot; ");
+  }
+  function viewEnquiries() {
+    app.innerHTML = '<div class="pagehead"><div><h1>Enquiries</h1><p class="muted">Shortlists and event details sent from the website. Turn one into a proposal with the artists&rsquo; slides in one click.</p></div></div>' +
+      '<div class="tabs" id="enqTabs"></div><div id="enqWrap"><p class="muted">Loading&hellip;</p></div>';
+    sb.from("enquiries").select("id,created_at,name,phone,email,event_date,event_type,venue,artists,status,proposal_id").order("created_at", { ascending: false }).range(0, 1999).then(function (r) {
+      if (noEnqTable(r.error)) return enqSetup();
+      if (r.error) return fail(r.error);
+      var all = r.data;
+      function draw() {
+        $("#enqTabs").innerHTML = ENQ_STATUS.concat([["all", "All"]]).map(function (t) {
+          var n = t[0] === "all" ? all.length : all.filter(function (e) { return e.status === t[0]; }).length;
+          return '<button type="button" data-es="' + t[0] + '" class="' + (enqState.status === t[0] ? "on" : "") + '">' + t[1] + " (" + n + ")</button>";
+        }).join("");
+        var rows = all.filter(function (e) { return enqState.status === "all" || e.status === enqState.status; });
+        if (!rows.length) { $("#enqWrap").innerHTML = '<p class="muted center">' + (all.length ? "Nothing here." : "No enquiries yet. When a client taps &#9825; on artists and sends an enquiry, it lands here.") + "</p>"; return; }
+        $("#enqWrap").innerHTML = '<table class="list"><thead><tr><th>Received</th><th>Name</th><th class="hide-m">Event</th><th>Artists</th><th>Status</th><th></th></tr></thead><tbody>' +
+          rows.map(function (e) {
+            var arts = e.artists || [];
+            return '<tr><td class="sub nowrap">' + fmtDate(e.created_at) + '</td><td class="name"><a href="#/enquiries/' + e.id + '">' + esc(e.name) + '</a><div class="sub">' + esc(e.phone || e.email || "") + "</div></td>" +
+              '<td class="hide-m sub">' + enqWhen(e) + (e.venue ? "<br>" + esc(e.venue) : "") + "</td>" +
+              '<td><span class="enq-faces">' + arts.slice(0, 4).map(function (a) { return a.img ? '<img src="' + esc(a.img) + '" alt="" title="' + esc(a.name) + '">' : ""; }).join("") + "</span> " + arts.length + "</td>" +
+              '<td><span class="pill enq-' + e.status + '">' + enqLabel(e.status) + "</span></td>" +
+              '<td class="nowrap"><a class="btn sm" href="#/enquiries/' + e.id + '">Open</a></td></tr>';
+          }).join("") + "</tbody></table>";
+      }
+      draw();
+      $("#enqTabs").addEventListener("click", function (ev) { var t = ev.target.getAttribute("data-es"); if (t) { enqState.status = t; draw(); } });
+    });
+  }
+
+  function enqReplyText(e) {
+    var first = String(e.name || "").trim().split(/\s+/)[0] || "there";
+    var names = (e.artists || []).map(function (a) { return a.name; });
+    return "Hi " + first + ", thank you for your enquiry with Greenhouse Events!" +
+      (names.length ? " We're checking availability for " + (names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]) + (e.event_date ? " on " + (/^\d{4}-\d{2}-\d{2}$/.test(e.event_date) ? fmtDate(e.event_date) : e.event_date) : "") + "." : "") +
+      " We'll send your proposal shortly.\n\nGreenhouse Events Dubai";
+  }
+
+  // Finds each shortlisted artist's library slides, in the order the client picked them.
+  function enquirySlides(e) {
+    var arts = e.artists || [];
+    var ids = arts.map(function (a) { return a.id; }).filter(Boolean);
+    var names = arts.filter(function (a) { return !a.id; }).map(function (a) { return a.name; });
+    var byName = names.length ? sb.from("artists").select("id,name").in("name", names).then(must) : Promise.resolve([]);
+    return byName.then(function (found) {
+      var nameToId = {}; found.forEach(function (f) { nameToId[f.name.toLowerCase()] = f.id; });
+      var order = arts.map(function (a) { return a.id || nameToId[String(a.name).toLowerCase()] || null; });
+      var all = order.filter(Boolean);
+      if (!all.length) return { order: order, slides: [] };
+      return hasPropCol().then(function (hp) {
+        return libOnly(sb.from("slides").select("id,artist_id,title,url,created_at").in("artist_id", all), hp).order("created_at").then(must);
+      }).then(function (slides) { return { order: order, slides: slides }; });
+    });
+  }
+
+  function viewEnquiry(id) {
+    app.innerHTML = '<p class="muted center">Loading&hellip;</p>';
+    sb.from("enquiries").select("*").eq("id", id).maybeSingle().then(function (r) {
+      if (noEnqTable(r.error)) return enqSetup();
+      if (r.error) return fail(r.error);
+      var e = r.data; if (!e) { app.innerHTML = '<p class="center muted">Not found. <a href="#/enquiries">Back</a></p>'; return; }
+      var arts = e.artists || [];
+      var wa = waLink(e.phone, enqReplyText(e));
+      var row = function (k, v) { return v ? "<dt>" + k + "</dt><dd>" + v + "</dd>" : ""; };
+      app.innerHTML = '<div class="pagehead"><div><a href="#/enquiries" class="small">&larr; Enquiries</a><h1>' + esc(e.name) + '</h1><span class="pill enq-' + e.status + '">' + enqLabel(e.status) + '</span> <span class="muted small">Received ' + fmtDate(e.created_at) + "</span></div>" +
+        '<div class="toolbar">' + (wa ? '<a class="btn primary" id="enqWa" href="' + esc(wa) + '" target="_blank" rel="noopener">Reply on WhatsApp</a>' : "") +
+        (e.email ? '<a class="btn" href="mailto:' + esc(e.email) + "?subject=" + encodeURIComponent("Your Greenhouse Events enquiry") + "&body=" + encodeURIComponent(enqReplyText(e)) + '">Reply by email</a>' : "") +
+        (e.phone ? '<a class="btn" href="tel:' + esc(e.phone.replace(/[^\d+]/g, "")) + '">Call</a>' : "") + "</div></div>" +
+        '<section class="panel enq-make"><h2>Proposal</h2><div id="enqProp"><p class="muted">Checking the artists&rsquo; slides&hellip;</p></div></section>' +
+        '<section class="panel"><h2>Artists they picked (' + arts.length + ')</h2>' +
+        (arts.length ? '<div class="enq-arts">' + arts.map(function (a) {
+          var inner = (a.img ? '<img src="' + esc(a.img) + '" alt="">' : '<span class="enq-noimg"></span>') + "<strong>" + esc(a.name) + '</strong><span class="enq-slidecount" data-aid="' + esc(a.id || "") + '"></span>';
+          return a.id ? '<a class="enq-art" href="#/artists/' + esc(a.id) + '">' + inner + "</a>" : '<div class="enq-art">' + inner + "</div>";
+        }).join("") + "</div>" : '<p class="muted">No artists picked: they sent their event details only.</p>') + "</section>" +
+        '<section class="panel private"><h2>Event details <span class="lock">Private</span></h2><dl class="facts">' +
+        row("Phone / WhatsApp", esc(e.phone || "")) + row("Email", e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + "</a>" : "") +
+        row("Event date", e.event_date ? esc(/^\d{4}-\d{2}-\d{2}$/.test(e.event_date) ? fmtDate(e.event_date) : e.event_date) : "") + row("Event type", esc(e.event_type || "")) +
+        row("Venue / area", esc(e.venue || "")) + row("Guests", esc(e.guests || "")) + row("Message", esc(e.message || "")) +
+        row("Sent from", esc((e.page || "") + (e.lang && e.lang !== "en" ? " (" + e.lang + ")" : ""))) + "</dl>" +
+        '<div class="grid2"><label class="field">Status<select id="enqStatus">' + ENQ_STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === e.status ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label><span></span>" +
+        '<label class="field span2">Internal notes<textarea id="enqNotes" rows="4">' + esc(e.notes || "") + "</textarea></label></div></section>" +
+        '<div class="actions"><button class="btn primary" type="button" id="enqSave">Save</button><span class="spacer"></span><button class="btn danger" type="button" id="enqDel">Delete enquiry</button></div>';
+
+      var setStatus = function (st, extra) {
+        var upd = Object.assign({ status: st, updated_at: new Date().toISOString() }, extra || {});
+        return sb.from("enquiries").update(upd).eq("id", id).then(must).then(function () { refreshBadge(); });
+      };
+      if ($("#enqWa")) $("#enqWa").addEventListener("click", function () { if (e.status === "new") setStatus("replied").then(function () { setTimeout(function () { viewEnquiry(id); }, 700); }).catch(fail); });
+      $("#enqSave").addEventListener("click", function () {
+        sb.from("enquiries").update({ status: $("#enqStatus").value, notes: val("enqNotes") || null, updated_at: new Date().toISOString() }).eq("id", id).then(must)
+          .then(function () { refreshBadge(); toast("Saved"); viewEnquiry(id); }).catch(fail);
+      });
+      $("#enqDel").addEventListener("click", function () {
+        if (!confirm("Delete this enquiry? This can't be undone.")) return;
+        sb.from("enquiries").delete().eq("id", id).then(must).then(function () { refreshBadge(); toast("Enquiry deleted"); location.hash = "#/enquiries"; }).catch(fail);
+      });
+
+      Promise.all([enquirySlides(e), sb.from("proposals").select("id,title").order("updated_at", { ascending: false }).limit(40)]).then(function (res) {
+        var found = res[0], props = (res[1].data || []).filter(function (p) { return !p.is_template; });
+        var perArtist = {}; found.slides.forEach(function (s) { (perArtist[s.artist_id] = perArtist[s.artist_id] || []).push(s); });
+        $all(".enq-slidecount").forEach(function (el, i) {
+          var aid = found.order[i]; var n = aid ? (perArtist[aid] || []).length : 0;
+          el.textContent = n ? n + " slide" + (n > 1 ? "s" : "") : "No slide yet"; el.classList.toggle("none", !n);
+        });
+        // In the order the client picked the artists.
+        var ids = []; found.order.forEach(function (aid) { (perArtist[aid] || []).forEach(function (s) { if (ids.indexOf(s.id) < 0) ids.push(s.id); }); });
+        var missing = found.order.filter(function (aid) { return !aid || !(perArtist[aid] || []).length; }).length;
+        var box = $("#enqProp");
+        box.innerHTML = (e.proposal_id ? '<p>A proposal has been made from this enquiry.</p><div class="toolbar"><a class="btn primary" href="#/proposals/' + e.proposal_id + '">Open the proposal</a></div>' : "") +
+          (ids.length ? '<p class="muted">' + ids.length + " slide" + (ids.length > 1 ? "s" : "") + " ready from the artists they picked" + (missing ? " (" + missing + " artist" + (missing > 1 ? "s have" : " has") + " no slide yet)" : "") + ".</p>" +
+            '<div class="toolbar"><button class="btn ' + (e.proposal_id ? "" : "primary ") + 'big" type="button" id="enqMake">&#9733; Create proposal with these artists&rsquo; slides</button>' +
+            '<span class="enq-or">or add them to</span><select id="enqTarget"><option value="">an existing proposal&hellip;</option>' + props.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title) + "</option>"; }).join("") + "</select>" +
+            '<button class="btn" type="button" id="enqAdd">Add</button></div>'
+            : '<p class="muted">' + (arts.length ? "None of the artists they picked have slides yet. Create their slides from the artist page, then come back." : "No artists picked, so there are no slides to add.") + "</p>");
+        var title = e.name + (e.event_type ? " – " + e.event_type : "") + (e.event_date ? " – " + (/^\d{4}-\d{2}-\d{2}$/.test(e.event_date) ? fmtDate(e.event_date) : e.event_date) : "");
+        var done = function (pid) { return setStatus("proposal", { proposal_id: pid }).then(function () { toast("Proposal ready: add prices, switch the link on and send"); location.hash = "#/proposals/" + pid; }); };
+        if ($("#enqMake")) $("#enqMake").addEventListener("click", function () {
+          var b = this; b.disabled = true; b.textContent = "Creating…";
+          var row = { title: title, client: e.name };
+          if (/^\d{4}-\d{2}-\d{2}$/.test(e.event_date || "")) row.event_date = e.event_date;
+          sb.from("proposals").insert(row).select("id").single().then(must).then(function (p) {
+            return sb.from("proposal_slides").insert(ids.map(function (sid, i) { return { proposal_id: p.id, slide_id: sid, position: i }; })).then(must).then(function () { return done(p.id); });
+          }).catch(function (err) { b.disabled = false; b.textContent = "Create proposal with these artists' slides"; fail(err); });
+        });
+        if ($("#enqAdd")) $("#enqAdd").addEventListener("click", function () {
+          var pid = $("#enqTarget").value; if (!pid) { toast("Choose a proposal first", true); return; }
+          addSlidesToProposal(ids, pid).then(done).catch(function (err) { if (err) fail(err); });
+        });
+      }).catch(function (err) { $("#enqProp").innerHTML = '<p class="muted">Couldn&rsquo;t load the slides.</p>'; fail(err); });
+    });
   }
 
   // ---------- supplier list (private) ----------
