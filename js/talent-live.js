@@ -38,14 +38,15 @@
   function card(a) {
     if (a.role && a.role.length > 45 && !a.bio) { a = Object.assign({}, a, { bio: a.role, role: "" }); }
     var links = [];
-    var firstVideo = a.pub_videos ? a.pub_videos.split(/\s+/).filter(Boolean)[0] : null;
+    var vids = a.pub_videos ? a.pub_videos.split(/[\s,]+/).map(safeUrl).filter(Boolean).slice(0, 8) : [];
     var audio = safeUrl(a.pub_audio), insta = safeUrl(a.pub_instagram), web = safeUrl(a.pub_website);
     if (audio) links.push('<a href="' + esc(audio) + '" target="_blank" rel="noopener">Listen</a>');
     if (insta) links.push('<a href="' + esc(insta) + '" target="_blank" rel="noopener">Instagram</a>');
     if (web) links.push('<a href="' + esc(web) + '" target="_blank" rel="noopener">Website</a>');
     var videoBtn = "";
-    if (firstVideo && safeUrl(firstVideo)) {
-      videoBtn = '<button type="button" class="ram-watch" data-video="' + esc(safeUrl(firstVideo)) + '" aria-label="Watch ' + esc(a.name) + '">&#9658; Watch</button>';
+    if (vids.length) {
+      videoBtn = '<button type="button" class="ram-watch" data-video="' + esc(vids.join(" ")) + '" aria-label="Watch ' + esc(a.name) + '">&#9658; Watch' +
+        (vids.length > 1 ? ' <span class="ram-watch-n">' + vids.length + " videos</span>" : "") + "</button>";
     }
     return '<div class="ram-card" data-artist-id="' + esc(a.id) + '" data-artist-name="' + esc(a.name) + '">' +
       '<div class="act-photo">' + (a.cover_url ? '<img src="' + esc(src(a.cover_url)) + '" alt="' + esc(a.name + (a.role ? " - " + a.role : "")) + '" loading="lazy">' : "") +
@@ -92,18 +93,33 @@
     section.insertAdjacentHTML("beforeend", html);
   }
 
-  function openVideo(url) {
-    var id = youTubeId(url);
-    if (!id) { window.open(url, "_blank", "noopener"); return; }
-    var m = document.createElement("div");
+  function openVideo(list) {
+    var urls = String(list).split(/\s+/).filter(Boolean);
+    if (!urls.length) return;
+    if (urls.length === 1 && !youTubeId(urls[0])) { window.open(urls[0], "_blank", "noopener"); return; }
+    var m = document.createElement("div"), i = 0;
     m.className = "ram-video-modal";
-    m.innerHTML = '<div class="ram-video-box"><button type="button" class="ram-video-close" aria-label="Close">&times;</button>' +
-      '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0" title="Video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
+    m.innerHTML = '<div class="ram-video-wrap"><div class="ram-video-box"><button type="button" class="ram-video-close" aria-label="Close">&times;</button><div class="ram-video-frame"></div></div>' +
+      (urls.length > 1 ? '<div class="ram-video-nav"><button type="button" data-step="-1" aria-label="Previous video">&lsaquo;</button>' +
+        urls.map(function (u, n) { return '<button type="button" data-go="' + n + '">Video ' + (n + 1) + "</button>"; }).join("") +
+        '<button type="button" data-step="1" aria-label="Next video">&rsaquo;</button></div>' : "") + "</div>";
+    function show(n) {
+      i = (n + urls.length) % urls.length;
+      var id = youTubeId(urls[i]), f = m.querySelector(".ram-video-frame");
+      f.innerHTML = id ? '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0" title="Video ' + (i + 1) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'
+        : '<a class="ram-video-ext" href="' + esc(urls[i]) + '" target="_blank" rel="noopener">Open video &rarr;</a>';
+      Array.prototype.forEach.call(m.querySelectorAll("[data-go]"), function (b) { b.classList.toggle("on", +b.getAttribute("data-go") === i); });
+    }
     function close() { m.remove(); document.removeEventListener("keydown", onKey); }
-    function onKey(e) { if (e.key === "Escape") close(); }
-    m.addEventListener("click", function (e) { if (e.target === m || e.target.classList.contains("ram-video-close")) close(); });
+    function onKey(e) { if (e.key === "Escape") close(); else if (urls.length > 1 && e.key === "ArrowRight") show(i + 1); else if (urls.length > 1 && e.key === "ArrowLeft") show(i - 1); }
+    m.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-go],[data-step]");
+      if (b) { show(b.hasAttribute("data-go") ? +b.getAttribute("data-go") : i + +b.getAttribute("data-step")); return; }
+      if (e.target === m || e.target.classList.contains("ram-video-close")) close();
+    });
     document.addEventListener("keydown", onKey);
     document.body.appendChild(m);
+    show(0);
   }
 
   var css = '.ram-links{display:flex;gap:.9rem;flex-wrap:wrap;margin:-.2rem 0 .6rem;font-size:.72rem;letter-spacing:.5px}' +
@@ -112,6 +128,10 @@
     'font:600 .68rem/1 var(--sans);letter-spacing:1.5px;text-transform:uppercase;padding:.55rem .8rem;cursor:pointer}.ram-watch:hover{background:var(--gold-solid);color:#04100c}' +
     '.ram-video-modal{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:4vw}' +
     '.ram-video-box{position:relative;width:min(960px,100%);aspect-ratio:16/9;background:#000}.ram-video-box iframe{width:100%;height:100%;border:0}' +
+    '.ram-video-wrap{width:min(960px,100%)}.ram-video-frame,.ram-video-frame iframe{width:100%;height:100%;border:0}.ram-video-ext{display:flex;height:100%;align-items:center;justify-content:center;color:var(--gold-solid)}' +
+    '.ram-watch-n{opacity:.75;font-weight:500;margin-left:.3rem}.ram-video-nav{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-top:1rem}' +
+    '.ram-video-nav button{background:rgba(4,16,12,.85);color:var(--gold-solid);border:.5px solid var(--gold-solid);font:600 .7rem/1 var(--sans);letter-spacing:1.5px;text-transform:uppercase;padding:.6rem .9rem;cursor:pointer}' +
+    '.ram-video-nav button[data-step]{font-size:1.1rem;padding:.4rem .8rem}.ram-video-nav button.on,.ram-video-nav button:hover{background:var(--gold-solid);color:#04100c}' +
     '.ram-video-close{position:absolute;top:-2.6rem;right:0;background:none;border:0;color:#fff;font-size:2.2rem;cursor:pointer;line-height:1}';
 
   // Every harp act appears in its own Harpists group under Instrumentalists AND
