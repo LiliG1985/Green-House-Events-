@@ -302,6 +302,8 @@
       '<label class="field">Rates<input type="text" id="pRates" value="' + esc(p.rates || "") + '"></label>' +
       '<label class="field span2">Notes<textarea id="pNotes">' + esc(p.notes || "") + "</textarea></label>" +
       "</div>" + (id ? '<div id="artistWelcome"></div>' : "") + "</section>" +
+      (id ? '<section class="panel"><h2>Freelance Crew &amp; Staff</h2><p class="note">Not showcasing them on their own? Move them to your private Crew &amp; Staff roster as a freelance multi-skilled performer. ' +
+        "Their details, skills, links and photo are copied across, this profile is hidden from the website, and you can send their welcome WhatsApp from the roster.</p><span id=\"toCrewSlot\"></span></section>" : "") +
 
       '<div class="actions"><button class="btn primary" type="submit" id="saveBtn">' + (id ? "Save changes" : "Create artist") + "</button>" +
       '<a class="btn" href="#/artists">Cancel</a><span class="spacer"></span>' +
@@ -315,6 +317,7 @@
     $("#aCategory").addEventListener("change", function (e) { $("#aSubgroupSel").innerHTML = sgOptions(e.target.value, ""); syncGroup(); });
     $("#artistForm").addEventListener("submit", function (e) { e.preventDefault(); saveArtist(id, a); });
     if (id) artistWelcome(id, a, p);
+    if (id) artistCrewSlot(id, a, p, photos);
     if (!id) $("#saveSlideBtn").addEventListener("click", function () { if ($("#artistForm").reportValidity()) saveArtist(null, a, true); });
     if (id) {
       $("#deleteBtn").addEventListener("click", function () { deleteArtist(id, a.name, photos); });
@@ -958,6 +961,69 @@
           .then(function () { toast("Deleted"); location.hash = "#/crew"; }).catch(fail);
       });
     });
+  }
+
+  // Artist profile -> private freelance roster (for multi-skilled performers we don't showcase individually).
+  var SKILL_HINTS = [[/acrobat|gymnast|tumbl/i, "Acrobat"], [/aerial|silk/i, "Aerial Silks"], [/hoop|lyra/i, "Aerial Hoop / Lyra"], [/trapeze/i, "Trapeze"], [/\bpole\b/i, "Pole"],
+    [/contortion/i, "Contortionist"], [/hand ?stand|hand ?balanc/i, "Hand Balancer"], [/cyr/i, "Cyr Wheel"], [/german wheel/i, "German Wheel"], [/juggl/i, "Juggler"], [/hula/i, "Hula Hoop"],
+    [/mirror ?ball|ball walk|balancing ball/i, "Mirror Ball / Ball Walker"], [/unicycl/i, "Unicycle"], [/clown/i, "Clown"], [/stilt/i, "Stilt Walker"], [/statue/i, "Living Statue"],
+    [/champagne|roaming table|human table|martini/i, "Champagne / Human Table"], [/giant (violin )?skirt/i, "Giant Skirt"], [/mime/i, "Mime"], [/fire/i, "Fire Performer"], [/\bled\b/i, "LED Performer"],
+    [/\bpoi\b|flow art/i, "Flow Arts / Poi / Staff"], [/laser/i, "Laser Performer"], [/danc/i, "Dancer"], [/showgirl|cabaret/i, "Cabaret / Showgirl"], [/belly/i, "Belly Dance"], [/tanoura/i, "Tanoura"],
+    [/hip ?hop|break ?danc/i, "Hip Hop / Street"], [/ballet|contemporary/i, "Ballet / Contemporary"], [/latin|salsa|ballroom/i, "Latin / Ballroom"], [/singer|vocal/i, "Singer"], [/\bdj\b/i, "DJ"],
+    [/drum|percussion/i, "Percussion / Drummer"], [/magic/i, "Magician"], [/mentalis|mind/i, "Mentalist"], [/face paint/i, "Face Painter"], [/balloon/i, "Balloon Twister"], [/\bmc\b|presenter|host/i, "MC / Presenter"],
+    [/walkabout|character|costume/i, "Walkabout / Costume Character"], [/model/i, "Model"]];
+  function guessSkills(txt) {
+    var out = []; SKILL_HINTS.forEach(function (h) { if (h[0].test(txt) && out.indexOf(h[1]) < 0) out.push(h[1]); }); return out;
+  }
+  function artistCrewSlot(id, a, p, photos) {
+    var slot = $("#toCrewSlot"); if (!slot) return;
+    var email = p.email, phone = p.phone;
+    sb.from("applications").select("*").eq("artist_id", id).order("created_at", { ascending: false }).limit(1).then(function (r) {
+      var appRow = !r.error && r.data && r.data[0] ? r.data[0] : null;
+      var find = function (col, v) { return v ? sb.from("crew").select("id").eq(col, v).limit(1).then(function (c) { return !c.error && c.data && c.data[0] ? c.data[0].id : null; }) : Promise.resolve(null); };
+      return find("application_id", appRow && appRow.id)
+        .then(function (cid) { return cid || find("email", email); })
+        .then(function (cid) { return cid || find("phone", phone); })
+        .then(function (cid) {
+          if (cid) { slot.innerHTML = '<a class="btn primary" href="#/crew/' + cid + '">Open on Crew &amp; Staff</a> <span class="muted small">Already on your roster.</span>'; return; }
+          slot.innerHTML = '<button class="btn primary" type="button" id="artistToCrewBtn">Move to freelance Crew &amp; Staff</button>';
+          $("#artistToCrewBtn").addEventListener("click", function () { moveArtistToCrew(id, a, p, photos, appRow, this); });
+        });
+    });
+  }
+  function moveArtistToCrew(id, a, p, photos, x, btn) {
+    var name = val("pLegal") || p.legal_name || (x && x.full_name) || a.name;
+    if (!confirm("Move " + name + " to Crew & Staff as a freelance performer?\n\nTheir artist profile will be hidden from the website. Nothing is deleted.")) return;
+    btn.disabled = true; btn.textContent = "Moving...";
+    var group = (CATEGORIES.filter(function (c) { return c[0] === a.category; })[0] || [0, a.category])[1];
+    var skills = guessSkills([a.name, group, a.subgroup, a.role, a.bio, x && x.category, x && x.skills].filter(Boolean).join(" | "));
+    if (x && x.skills) splitSkills(x.skills).forEach(function (k) { if (!guessSkills(k).length && skills.indexOf(k) < 0) skills.push(k); });
+    if (!skills.length && a.role) skills.push(a.role);
+    var links = [val("pVideos") || p.video_links, val("pAudio") || p.audio_link, val("pWebsite") || p.website, val("pPortfolio") || p.portfolio_link].filter(Boolean).join("\n");
+    var notes = ["Moved from artist profile: " + a.name + (a.subgroup ? " (" + a.subgroup + ")" : ""), a.bio ? "Bio: " + a.bio : "", val("pNotes") || p.notes || "", x && x.bio ? "From their application:\n" + x.bio : ""].filter(Boolean).join("\n\n");
+    var cid;
+    sb.from("crew").insert({ full_name: name, kind: "freelancer", status: "potential", role: "Freelance Performer",
+      email: val("pEmail") || p.email || (x && x.email) || null, phone: val("pPhone") || p.phone || (x && x.phone) || null,
+      based_in: val("pBased") || p.based_in || (x && x.based_in) || null, languages: val("pLang") || p.languages || (x && x.languages) || null,
+      day_rate: val("pRates") || p.rates || null, skills: skills.join("; ") || null, social: val("pInstagram") || p.instagram || (x && x.social) || null,
+      portfolio_link: links || null, experience_years: (x && x.experience_years) || null, availability: (x && x.availability) || null, visa_status: (x && x.visa_status) || null,
+      application_id: x ? x.id : null, notes: notes || null }).select("id").single().then(function (r) {
+      if (noCrewTable(r.error)) throw new Error("Run the add-crew-roster SQL in Supabase first, then try again.");
+      return must(r);
+    }).then(function (row) {
+      cid = row.id;
+      var ph = photos && photos[0];
+      var getPhoto = ph && ph.path ? sb.storage.from(PHOTO_BUCKET).download(ph.path).then(must)
+        : x && x.photos && x.photos[0] ? sb.storage.from(APP_BUCKET).download(x.photos[0]).then(must) : Promise.resolve(null);
+      return getPhoto.then(function (blob) {
+        if (!blob) return null;
+        var to = "crew/" + cid + "/photo.jpg";
+        return sb.storage.from(APP_BUCKET).upload(to, blob, { contentType: blob.type || "image/jpeg", upsert: true }).then(must)
+          .then(function () { return sb.from("crew").update({ photo_path: to }).eq("id", cid).then(must); });
+      }).catch(function () { /* photo is a nice-to-have */ });
+    }).then(function () { return sb.from("artists").update({ published: false }).eq("id", id).then(must); })
+      .then(function () { toast("Moved to Crew & Staff. Their artist profile is now hidden."); location.hash = "#/crew/" + cid; })
+      .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = "Move to freelance Crew & Staff"; });
   }
 
   // Copies an event crew application (with its headshot and CV) onto the private roster.
