@@ -454,12 +454,26 @@
         .lp-faq details p { margin-top: 0.7rem; color: #3b4a40; line-height: 1.7; }
         .lp-links { text-align: center; padding: 0 6vw 4rem; }
         .lp-links a { display: inline-block; margin: 0.3rem; padding: 0.55rem 1rem; border: 1px solid rgba(201,168,76,0.6); color: #8a6d1f; text-decoration: none; font-size: 0.85rem; letter-spacing: 1px; }
+    
+        /* ls */
+        .lang-switch { display: inline-flex; align-items: center; gap: 0.3rem; position: relative; }
+        .lang-switch .ls-globe { font-size: 0.8rem; opacity: 0.8; }
+        .lang-switch select { appearance: none; -webkit-appearance: none; background: transparent; color: #C9A84C; border: 1px solid rgba(201,168,76,0.5);
+            font: 500 0.72rem 'DM Sans', sans-serif; letter-spacing: 0.5px; padding: 0.35rem 1.4rem 0.35rem 0.55rem; cursor: pointer; border-radius: 0;
+            background-image: linear-gradient(45deg, transparent 50%, #C9A84C 50%), linear-gradient(135deg, #C9A84C 50%, transparent 50%);
+            background-position: calc(100% - 10px) 52%, calc(100% - 6px) 52%; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
+        .lang-switch select option { color: #0b1a18; background: #F4F0E8; }
+        .nav-actions .lang-switch { margin-right: 0.7rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; }
+        .mobile-menu .lang-switch select { font-size: 1rem; padding: 0.55rem 2rem 0.55rem 0.9rem; }
+        @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
+        /* /ls */
     </style>
 </head>
 <body>
 
 <!-- MOBILE MENU -->
-<div class="mobile-menu" id="mobileMenu">
+<div class="mobile-menu" id="mobileMenu"><div class="lang-switch ls-mobile"><span class="ls-globe" aria-hidden="true">&#127760;</span><select aria-label="Language" onchange="location.href=this.value"><option value="kids-entertainment-dubai.html" selected lang="en">English</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=ar&_x_tr_hl=ar" lang="ar">العربية</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=ru&_x_tr_hl=ru" lang="ru">Русский</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=fr&_x_tr_hl=fr" lang="fr">Français</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=de&_x_tr_hl=de" lang="de">Deutsch</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=hi&_x_tr_hl=hi" lang="hi">हिन्दी</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN" lang="zh">中文</option></select></div>
     <a href="index.html" onclick="closeMobileMenu()">Home</a>
     <a href="our-services.html" onclick="closeMobileMenu()">Our Services</a>
     <a href="private-events.html" onclick="closeMobileMenu()">Private Party &amp; Event Planning</a>
@@ -480,7 +494,7 @@
     <a href="index.html" class="logo-wrap">
         <span class="nav-logo metallic-gold">GREENHOUSE EVENTS DUBAI</span>
     </a>
-    <div class="nav-actions">
+    <div class="nav-actions"><div class="lang-switch ls-nav"><span class="ls-globe" aria-hidden="true">&#127760;</span><select aria-label="Language" onchange="location.href=this.value"><option value="kids-entertainment-dubai.html" selected lang="en">English</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=ar&_x_tr_hl=ar" lang="ar">العربية</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=ru&_x_tr_hl=ru" lang="ru">Русский</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=fr&_x_tr_hl=fr" lang="fr">Français</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=de&_x_tr_hl=de" lang="de">Deutsch</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=hi&_x_tr_hl=hi" lang="hi">हिन्दी</option><option value="https://greenhouseeventsuae-com.translate.goog/kids-entertainment-dubai.html?_x_tr_sl=en&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN" lang="zh">中文</option></select></div>
         <a href="https://wa.me/971552537712?text=Hello%20Greenhouse%20Events%2C%20I%20would%20like%20to%20enquire%20about%20children's%20entertainment." target="_blank" class="nav-whatsapp">WHATSAPP</a>
         <a href="contact.html" class="nav-cta">ENQUIRE NOW</a>
         <div class="nav-pages" id="navPages">

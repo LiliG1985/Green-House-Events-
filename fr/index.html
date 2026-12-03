@@ -12,7 +12,10 @@
 <meta content="agence événementielle de luxe Dubaï, production d'événements Émirats, événements d'entreprise Dubaï, organisation de soirée privée Dubaï, gestion d'événements Émirats, scène et sonorisation Dubaï, réservation d'artistes Dubaï, photobooth 360 Dubaï, location photobooth Émirats, photobooth mariage Dubaï" name="keywords"/>
 <meta content="Greenhouse Events Dubai" name="author"/>
 <meta content="index, follow" name="robots"/>
-<link href="https://greenhouseeventsuae.com/fr/" rel="canonical"/><link href="https://greenhouseeventsuae.com/" hreflang="en" rel="alternate"/><link href="https://greenhouseeventsuae.com/ar/" hreflang="ar" rel="alternate"/><link href="https://greenhouseeventsuae.com/ru/" hreflang="ru" rel="alternate"/><link href="https://greenhouseeventsuae.com/fr/" hreflang="fr" rel="alternate"/><link href="https://greenhouseeventsuae.com/" hreflang="x-default" rel="alternate"/>
+<link href="https://greenhouseeventsuae.com/fr/" rel="canonical"/><link href="https://greenhouseeventsuae.com/" hreflang="en" rel="alternate"/><link href="https://greenhouseeventsuae.com/ar/" hreflang="ar" rel="alternate"/><link href="https://greenhouseeventsuae.com/ru/" hreflang="ru" rel="alternate"/><link href="https://greenhouseeventsuae.com/fr/" hreflang="fr" rel="alternate"/><link href="https://greenhouseeventsuae.com/de/" hreflang="de" rel="alternate"/><link href="https://greenhouseeventsuae.com/hi/" hreflang="hi" rel="alternate"/><link href="https://greenhouseeventsuae.com/zh/" hreflang="zh" rel="alternate"/><link href="https://greenhouseeventsuae.com/" hreflang="x-default" rel="alternate"/>
+
+
+
 
 
 
@@ -1231,6 +1234,13 @@
             text-shadow: 0 4px 16px rgba(0,0,0,0.9);
         }
 
+        /* --- RAMADAN ENTERTAINMENT STRIP --- */
+        #ramadan-strip { padding: 3rem 0 2.5rem; text-align: center; }
+        .ram-strip-eyebrow { font-family: var(--display); font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 0.6rem; }
+        .ram-strip-title { font-family: var(--serif); font-weight: 400; font-size: clamp(1.8rem, 4vw, 2.8rem); color: #0b2a1e; margin-bottom: 1.8rem; padding: 0 6vw; }
+        #ramadan-strip .ent-strip-scroll { text-align: left; }
+        .ram-strip-title em { font-style: italic; color: var(--gold-deep); -webkit-text-fill-color: var(--gold-deep); background: none; }
+
         /* --- RAMADAN 2027 RIBBON --- */
         .ramadan-ribbon { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.9rem; padding: 0.95rem 5vw; text-align: center;
             background: linear-gradient(90deg, #04100c 0%, #0f3a2a 50%, #04100c 100%); border-top: 1px solid var(--gold-solid); border-bottom: 1px solid var(--gold-solid);
@@ -1358,28 +1368,38 @@
             .ramadan-banner-overlay { padding: 2rem 1.3rem; }
         }
     
-        .lang-switch { display: flex; gap: 0.15rem; align-items: center; font-family: 'DM Sans', sans-serif; }
-        .lang-switch a { font-size: 0.68rem; letter-spacing: 0.5px; padding: 0.3rem 0.45rem; color: rgba(244,240,232,0.7); text-decoration: none; border: 1px solid transparent; }
-        .lang-switch a:hover { color: #C9A84C; }
-        .lang-switch a.on { color: #C9A84C; border-color: rgba(201,168,76,0.55); }
-        .nav-actions .lang-switch { margin-right: 0.6rem; }
-        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
-        .mobile-menu .lang-switch a { font-size: 0.9rem; padding: 0.45rem 0.7rem; }
+        /* ls */
+        .lang-switch { display: inline-flex; align-items: center; gap: 0.3rem; position: relative; }
+        .lang-switch .ls-globe { font-size: 0.8rem; opacity: 0.8; }
+        .lang-switch select { appearance: none; -webkit-appearance: none; background: transparent; color: #C9A84C; border: 1px solid rgba(201,168,76,0.5);
+            font: 500 0.72rem 'DM Sans', sans-serif; letter-spacing: 0.5px; padding: 0.35rem 1.4rem 0.35rem 0.55rem; cursor: pointer; border-radius: 0;
+            background-image: linear-gradient(45deg, transparent 50%, #C9A84C 50%), linear-gradient(135deg, #C9A84C 50%, transparent 50%);
+            background-position: calc(100% - 10px) 52%, calc(100% - 6px) 52%; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
+        .lang-switch select option { color: #0b1a18; background: #F4F0E8; }
+        .nav-actions .lang-switch { margin-right: 0.7rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; }
+        .mobile-menu .lang-switch select { font-size: 1rem; padding: 0.55rem 2rem 0.55rem 0.9rem; }
         @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
+        /* /ls */
     
-        .lang-switch { display: flex; gap: 0.15rem; align-items: center; font-family: 'DM Sans', sans-serif; }
-        .lang-switch a { font-size: 0.68rem; letter-spacing: 0.5px; padding: 0.3rem 0.45rem; color: rgba(244,240,232,0.7); text-decoration: none; border: 1px solid transparent; }
-        .lang-switch a:hover { color: #C9A84C; }
-        .lang-switch a.on { color: #C9A84C; border-color: rgba(201,168,76,0.55); }
-        .nav-actions .lang-switch { margin-right: 0.6rem; }
-        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; flex-wrap: wrap; }
-        .mobile-menu .lang-switch a { font-size: 0.9rem; padding: 0.45rem 0.7rem; }
+        /* ls */
+        .lang-switch { display: inline-flex; align-items: center; gap: 0.3rem; position: relative; }
+        .lang-switch .ls-globe { font-size: 0.8rem; opacity: 0.8; }
+        .lang-switch select { appearance: none; -webkit-appearance: none; background: transparent; color: #C9A84C; border: 1px solid rgba(201,168,76,0.5);
+            font: 500 0.72rem 'DM Sans', sans-serif; letter-spacing: 0.5px; padding: 0.35rem 1.4rem 0.35rem 0.55rem; cursor: pointer; border-radius: 0;
+            background-image: linear-gradient(45deg, transparent 50%, #C9A84C 50%), linear-gradient(135deg, #C9A84C 50%, transparent 50%);
+            background-position: calc(100% - 10px) 52%, calc(100% - 6px) 52%; background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
+        .lang-switch select option { color: #0b1a18; background: #F4F0E8; }
+        .nav-actions .lang-switch { margin-right: 0.7rem; }
+        .mobile-menu .lang-switch { margin-bottom: 1.2rem; justify-content: center; }
+        .mobile-menu .lang-switch select { font-size: 1rem; padding: 0.55rem 2rem 0.55rem 0.9rem; }
         @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
+        /* /ls */
 </style>
 </head>
 <body>
 <!-- MOBILE FULL-SCREEN MENU -->
-<div aria-label="Navigation mobile" class="mobile-menu" id="mobileMenu" role="navigation"><div aria-label="Language" class="lang-switch ls-mobile"><a href="../index.html" hreflang="en" lang="en">EN</a><a href="../ar/index.html" hreflang="ar" lang="ar">العربية</a><a href="../ru/index.html" hreflang="ru" lang="ru">Русский</a><a aria-current="true" class="on" href="../fr/index.html" hreflang="fr" lang="fr">Français</a></div>
+<div aria-label="Navigation mobile" class="mobile-menu" id="mobileMenu" role="navigation"><div class="lang-switch ls-mobile"><span aria-hidden="true" class="ls-globe">🌐</span><select aria-label="Language" onchange="location.href=this.value"><option lang="en" value="../index.html">English</option><option lang="ar" value="../ar/index.html">العربية</option><option lang="ru" value="../ru/index.html">Русский</option><option lang="fr" selected="" value="../fr/index.html">Français</option><option lang="de" value="../de/index.html">Deutsch</option><option lang="hi" value="../hi/index.html">हिन्दी</option><option lang="zh" value="../zh/index.html">中文</option></select><span class="ls-links" hidden=""><a href="../index.html" hreflang="en"></a><a href="../ar/index.html" hreflang="ar"></a><a href="../ru/index.html" hreflang="ru"></a><a href="../fr/index.html" hreflang="fr"></a><a href="../de/index.html" hreflang="de"></a><a href="../hi/index.html" hreflang="hi"></a><a href="../zh/index.html" hreflang="zh"></a></span></div>
 <a href="index.html" onclick="closeMobileMenu()">Accueil</a>
 <a href="../our-services.html" onclick="closeMobileMenu()">Nos services</a>
 <a href="../private-events.html" onclick="closeMobileMenu()">Organisation de soirées et événements privés</a>
@@ -1405,7 +1425,7 @@
 <a aria-label="Accueil Greenhouse Events Dubai" class="logo-wrap" href="index.html">
 <span class="nav-logo metallic-gold">GREENHOUSE EVENTS DUBAI</span>
 </a>
-<div class="nav-actions"><div aria-label="Language" class="lang-switch ls-nav"><a href="../index.html" hreflang="en" lang="en">EN</a><a href="../ar/index.html" hreflang="ar" lang="ar">العربية</a><a href="../ru/index.html" hreflang="ru" lang="ru">Русский</a><a aria-current="true" class="on" href="../fr/index.html" hreflang="fr" lang="fr">Français</a></div>
+<div class="nav-actions"><div class="lang-switch ls-nav"><span aria-hidden="true" class="ls-globe">🌐</span><select aria-label="Language" onchange="location.href=this.value"><option lang="en" value="../index.html">English</option><option lang="ar" value="../ar/index.html">العربية</option><option lang="ru" value="../ru/index.html">Русский</option><option lang="fr" selected="" value="../fr/index.html">Français</option><option lang="de" value="../de/index.html">Deutsch</option><option lang="hi" value="../hi/index.html">हिन्दी</option><option lang="zh" value="../zh/index.html">中文</option></select><span class="ls-links" hidden=""><a href="../index.html" hreflang="en"></a><a href="../ar/index.html" hreflang="ar"></a><a href="../ru/index.html" hreflang="ru"></a><a href="../fr/index.html" hreflang="fr"></a><a href="../de/index.html" hreflang="de"></a><a href="../hi/index.html" hreflang="hi"></a><a href="../zh/index.html" hreflang="zh"></a></span></div>
 <a aria-label="Nous contacter sur WhatsApp" class="nav-whatsapp" href="https://wa.me/971552537712" rel="noopener noreferrer" target="_blank">WHATSAPP</a>
 <a class="nav-cta" href="#contact">DEMANDER UN DEVIS</a>
 <div class="nav-pages" id="navPages">
@@ -1636,6 +1656,97 @@
 </div>
 </div>
 </div>
+<!-- RAMADAN ENTERTAINMENT STRIP -->
+<section aria-labelledby="ramadan-strip-heading" id="ramadan-strip">
+<p class="ram-strip-eyebrow">Ramadan 2027 · Réservations ouvertes</p>
+<h2 class="ram-strip-title" id="ramadan-strip-heading">Animations <em class="metallic-gold">et décoration</em> du Ramadan</h2>
+<div class="ent-strip-scroll">
+<a class="ent-strip-card" href="../talent.html#ram-bands">
+<span class="ent-strip-img"><img alt="Groupes arabes" loading="lazy" src="../ramadan-page/arabic-bands.jpg"/></span>
+<span>Groupes arabes</span>
+</a>
+<a class="ent-strip-card" href="../talent.html#ram-oud">
+<span class="ent-strip-img"><img alt="Joueurs de oud" loading="lazy" src="../ramadan-page/oud.jpg"/></span>
+<span>Joueurs de oud</span>
+</a>
+<a class="ent-strip-card" href="../talent.html#ram-qanun">
+<span class="ent-strip-img"><img alt="Joueurs de qanun" loading="lazy" src="../ramadan-page/qanun.jpg"/></span>
+<span>Joueurs de qanun</span>
+</a>
+<a class="ent-strip-card" href="../talent.html#ram-percussion">
+<span class="ent-strip-img"><img alt="Percussions" loading="lazy" src="../ramadan-page/percussion.jpg"/></span>
+<span>Percussions</span>
+</a>
+<a class="ent-strip-card" href="../talent.html#ram-harp">
+<span class="ent-strip-img"><img alt="Harpe, violon et flûte" loading="lazy" src="../ramadan-page/strings-flute.jpg"/></span>
+<span>Harpe, violon et flûte</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-dance">
+<span class="ent-strip-img"><img alt="Danse soufie" loading="lazy" src="../ramadan-page/sufi-dance.jpg"/></span>
+<span>Danse soufie</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-dance">
+<span class="ent-strip-img"><img alt="Danse tanoura" loading="lazy" src="../ramadan-page/tanoura-dance.jpg"/></span>
+<span>Danse tanoura</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-dance">
+<span class="ent-strip-img"><img alt="Danse Ayala" loading="lazy" src="../ramadan-page/ayala-dance.jpg"/></span>
+<span>Danse Ayala</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-dance">
+<span class="ent-strip-img"><img alt="Danse Dabké" loading="lazy" src="../ramadan-page/dabke-dance.jpg"/></span>
+<span>Danse Dabké</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-dance">
+<span class="ent-strip-img"><img alt="Danseuses khaleeji" loading="lazy" src="../ramadan-page/khaleej-dancers.jpg"/></span>
+<span>Danseuses khaleeji</span>
+</a>
+<a class="ent-strip-card" href="../talent.html#ram-artists">
+<span class="ent-strip-img"><img alt="Artistes en direct" loading="lazy" src="../ramadan-page/live-artists.jpg"/></span>
+<span>Artistes en direct</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Calligraphie arabe" loading="lazy" src="../ramadan-page/arabic-calligraphy.jpg"/></span>
+<span>Calligraphie arabe</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Art du henné" loading="lazy" src="../ramadan-page/henna-art.jpg"/></span>
+<span>Art du henné</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Café arabe" loading="lazy" src="../ramadan-page/arabic-coffee.jpg"/></span>
+<span>Café arabe</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Luqaimat" loading="lazy" src="../ramadan-page/luqaimat.jpg"/></span>
+<span>Luqaimat</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Démonstration de fauconnerie" loading="lazy" src="../ramadan-page/falcon-display.jpg"/></span>
+<span>Démonstration de fauconnerie</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-activations">
+<span class="ent-strip-img"><img alt="Conteur hakawati" loading="lazy" src="../ramadan-page/hakawati.jpg"/></span>
+<span>Conteur hakawati</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-decor">
+<span class="ent-strip-img"><img alt="Tentes majlis" loading="lazy" src="../ramadan-page/majlis-tents.jpg"/></span>
+<span>Tentes majlis</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-decor">
+<span class="ent-strip-img"><img alt="Tentes d'iftar et de suhoor" loading="lazy" src="../ramadan-page/iftar-tents.jpg"/></span>
+<span>Tentes d'iftar et de suhoor</span>
+</a>
+<a class="ent-strip-card" href="ramadan.html#ram-installations">
+<span class="ent-strip-img"><img alt="Installations déco" loading="lazy" src="../ramadan-page/ramadan-styling.jpg"/></span>
+<span>Installations déco</span>
+</a>
+<a class="ent-strip-card ent-strip-more" href="ramadan-entertainment-dubai.html">
+<span class="ent-strip-img"><span>Tout voir →</span></span>
+<span>Toutes les animations du Ramadan</span>
+</a>
+</div>
+</section>
 <!-- 360 PHOTOBOOTHS -->
 <section aria-label="Photobooths" class="photobooth-section" id="photobooth">
 <div class="photobooth-inner">
