@@ -47,6 +47,34 @@
     return null;
   }
 
+  var PHOTOS = {}; // artist id -> photo urls in dashboard order (first = cover)
+  function photoBlock(a) {
+    var alt = esc(a.name + (a.role ? " - " + a.role : ""));
+    var list = (PHOTOS[a.id] || []).filter(function (u, i, all) { return all.indexOf(u) === i; }).slice(0, 8);
+    if (a.cover_url && list.indexOf(a.cover_url) < 0) list.unshift(a.cover_url);
+    if (list.length < 2) return a.cover_url ? '<img src="' + esc(src(a.cover_url)) + '" alt="' + alt + '" loading="lazy">' : "";
+    return '<div class="ram-slides" tabindex="0" aria-label="Photos of ' + esc(a.name) + '">' +
+      list.map(function (u, i) { return '<img src="' + esc(src(u)) + '" alt="' + alt + (i ? " (photo " + (i + 1) + ")" : "") + '" loading="lazy">'; }).join("") + "</div>" +
+      '<button type="button" class="ram-slide-btn prev" aria-label="Previous photo" hidden>&lsaquo;</button><button type="button" class="ram-slide-btn next" aria-label="Next photo">&rsaquo;</button>' +
+      '<div class="ram-dots">' + list.map(function (u, i) { return "<i" + (i ? "" : ' class="on"') + "></i>"; }).join("") + "</div>";
+  }
+  function wireSlides(root) {
+    Array.prototype.forEach.call(root.querySelectorAll(".ram-slides:not([data-wired])"), function (el) {
+      el.setAttribute("data-wired", "1");
+      var box = el.parentNode, dots = box.querySelectorAll(".ram-dots i"), prev = box.querySelector(".prev"), next = box.querySelector(".next");
+      var at = function () { return Math.round(el.scrollLeft / Math.max(el.clientWidth, 1)); };
+      var sync = function () {
+        var i = at(); Array.prototype.forEach.call(dots, function (d, n) { d.classList.toggle("on", n === i); });
+        prev.hidden = i <= 0; next.hidden = i >= dots.length - 1;
+      };
+      var t; el.addEventListener("scroll", function () { clearTimeout(t); t = setTimeout(sync, 60); }, { passive: true });
+      var go = function (d) { el.scrollTo({ left: (at() + d) * el.clientWidth, behavior: "smooth" }); };
+      prev.addEventListener("click", function (e) { e.preventDefault(); go(-1); });
+      next.addEventListener("click", function (e) { e.preventDefault(); go(1); });
+      el.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); });
+    });
+  }
+
   function card(a) {
     if (a.role && a.role.length > 45 && !a.bio) { a = Object.assign({}, a, { bio: a.role, role: "" }); }
     var links = [];
@@ -67,7 +95,7 @@
         (vids.length > 1 ? ' <span class="ram-watch-n">' + vids.length + " videos</span>" : "") + "</button>";
     }
     return '<div class="ram-card" data-artist-id="' + esc(a.id) + '" data-artist-name="' + esc(a.name) + '">' +
-      '<div class="act-photo">' + (a.cover_url ? '<img src="' + esc(src(a.cover_url)) + '" alt="' + esc(a.name + (a.role ? " - " + a.role : "")) + '" loading="lazy">' : "") +
+      '<div class="act-photo">' + photoBlock(a) +
       (a.bio ? '<div class="act-bio-overlay"><p>' + esc(a.bio) + "</p></div>" : "") + videoBtn + "</div>" +
       "<h3>" + esc(a.name) + "</h3>" + (a.role ? '<span class="ram-role">' + esc(a.role) + "</span>" : "") +
       (links.length ? '<div class="ram-links">' + links.join("") + "</div>" : "") +
@@ -141,7 +169,14 @@
     show(0);
   }
 
-  var css = '.ram-links{display:flex;gap:.9rem;flex-wrap:wrap;margin:-.2rem 0 .6rem;font-size:.72rem;letter-spacing:.5px}' +
+  var css = '.ram-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}' +
+    '.ram-slides::-webkit-scrollbar{display:none}.ram-slides img{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0}' +
+    '.ram-dots{position:absolute;top:.7rem;left:0;right:0;display:flex;justify-content:center;gap:5px;z-index:3;pointer-events:none}' +
+    '.ram-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 0 3px rgba(0,0,0,.5);transition:background .2s}.ram-dots i.on{background:#fff}' +
+    '.ram-slide-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:34px;height:34px;border-radius:50%;border:0;background:rgba(4,16,12,.6);color:#fff;font-size:1.4rem;line-height:32px;padding:0;cursor:pointer;opacity:0;transition:opacity .2s}' +
+    '.ram-slide-btn.prev{left:.5rem}.ram-slide-btn.next{right:.5rem}.act-photo:hover .ram-slide-btn{opacity:1}.ram-slide-btn[hidden]{display:none}' +
+    '@media (hover:none){.ram-slide-btn{display:none}}' +
+    '.ram-links{display:flex;gap:.9rem;flex-wrap:wrap;margin:-.2rem 0 .6rem;font-size:.72rem;letter-spacing:.5px}' +
     '.ram-links a{color:var(--white-off);opacity:.7;border-bottom:.5px solid rgba(255,255,255,.3)}.ram-links a:hover{opacity:1;color:var(--gold-solid)}' +
     '.act-photo{position:relative}.ram-watch{position:absolute;left:.7rem;bottom:.7rem;z-index:3;background:rgba(4,16,12,.82);color:var(--gold-solid);border:.5px solid var(--gold-solid);' +
     'font:600 .68rem/1 var(--sans);letter-spacing:1.5px;text-transform:uppercase;padding:.55rem .8rem;cursor:pointer}.ram-watch:hover{background:var(--gold-solid);color:#04100c}' +
@@ -189,10 +224,13 @@
 
   GHDB.client().then(function (sb) {
     if (!sb) return;
-    return sb.from("artists")
+    var photos = sb.from("artist_photos").select("artist_id,url,position").order("position").range(0, 9999)
+      .then(function (r) { (r.data || []).forEach(function (p) { (PHOTOS[p.artist_id] = PHOTOS[p.artist_id] || []).push(p.url); }); }, function () {});
+    return Promise.all([sb.from("artists")
       .select("id,name,category,subgroup,role,bio,cover_url,sort_order,pub_videos,pub_audio,pub_instagram,pub_website")
-      .eq("published", true).order("sort_order").order("name").range(0, 4999)
-      .then(function (r) {
+      .eq("published", true).order("sort_order").order("name").range(0, 4999), photos])
+      .then(function (res) {
+        var r = res[0];
         if (r.error || !r.data || !r.data.length) return;
         var byCat = {};
         r.data.forEach(function (a) { (byCat[a.category] = byCat[a.category] || []).push(a); });
@@ -204,6 +242,7 @@
           renderSection(section, items);
           section.hidden = !items.length;
         });
+        wireSlides(document);
         document.addEventListener("click", function (e) {
           var more = e.target.closest("[data-more]");
           if (more) {
