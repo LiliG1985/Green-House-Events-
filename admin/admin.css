@@ -307,3 +307,5 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .enq-art strong { font-weight: 600; } .enq-slidecount { font-size: 0.78rem; color: var(--gold); } .enq-slidecount.none { color: var(--muted); }
 .enq-make .btn.big { font-size: 0.85rem; padding: 0.85rem 1.3rem; } .enq-or { color: var(--muted); font-size: 0.85rem; }
 .enq-make .toolbar { flex-wrap: wrap; align-items: center; } .enq-make select { max-width: 260px; }
+
+.crew-skills{margin-top:.25rem;max-width:34ch;line-height:1.45}

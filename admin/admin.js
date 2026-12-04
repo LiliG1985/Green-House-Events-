@@ -857,7 +857,10 @@
             var wa = waLink(waOf(p));
             return "<tr><td>" + (p.photo_path ? '<img class="thumb" data-cphoto="' + esc(p.photo_path) + '" alt="">' : '<div class="thumb empty">No photo</div>') + "</td>" +
               '<td class="name"><a href="#/crew/' + p.id + '">' + esc(p.full_name) + '</a><div class="sub">' + (p.kind === "staff" ? "Staff" : "Freelancer") + (p.rating ? " &middot; " + "&#9733;".repeat(p.rating) : "") + "</div></td>" +
-              "<td>" + esc(p.role || "") + '</td><td class="hide-m sub">' + esc(p.based_in || "") + '</td><td class="hide-m sub">' + esc(p.availability || "") + "</td>" +
+              "<td>" + esc(p.role || "") + (function () {
+                var k = splitSkills(p.skills).filter(function (x) { return x.toLowerCase() !== String(p.role || "").toLowerCase(); });
+                return k.length ? '<div class="sub crew-skills">' + esc(k.slice(0, 8).join(" · ")) + (k.length > 8 ? " +" + (k.length - 8) + " more" : "") + "</div>" : "";
+              })() + '</td><td class="hide-m sub">' + esc(p.based_in || "") + '</td><td class="hide-m sub">' + esc(p.availability || "") + "</td>" +
               '<td><span class="pill crew-' + p.status + '">' + crewLabel(p.status) + "</span></td>" +
               '<td class="nowrap">' + (wa ? '<a class="btn sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a> ' : "") + '<a class="btn sm" href="#/crew/' + p.id + '">Open</a></td></tr>';
           }).join("") + "</tbody></table>";
