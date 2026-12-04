@@ -159,26 +159,33 @@
   function isHarp(a) {
     return /^harp(ists?)?$/i.test(a.subgroup || "") || /harp/i.test(a.name || "") || /harp/i.test(a.role || "") || /harpist|harp-led/i.test(a.bio || "");
   }
-  function placeHarps(byCat) {
-    var harps = []; Object.keys(byCat).forEach(function (c) { byCat[c].forEach(function (a) { if (isHarp(a)) harps.push(a); }); });
-    if (!harps.length) return;
-    [["instrumental", "Harpists", /^cellist/i], ["ramadan", "Harp", null]].forEach(function (spec) {
+  // Live artists (sand, speed painting, caricature, sketch, calligraphy...) likewise appear under
+  // Specialist Acts AND under Ramadan & Arabic.
+  var LIVE_ART = /sand art|speed paint|caricatur|live paint|sketch|illustrat|calligraph|silhouette|portrait artist|live artist|live art\b/i;
+  function isLiveArt(a) { return /^live art(ists?)?$/i.test(a.subgroup || "") || LIVE_ART.test(a.role || "") || LIVE_ART.test(a.name || ""); }
+
+  function placeShared(byCat, test, specs) {
+    var shared = []; Object.keys(byCat).forEach(function (c) { byCat[c].forEach(function (a) { if (test(a)) shared.push(a); }); });
+    if (!shared.length) return;
+    specs.forEach(function (spec) {
       var cat = spec[0], group = spec[1], list = byCat[cat] = byCat[cat] || [];
-      // Anything already filed in this section under a harp group stays; the rest join it.
+      // Anything already filed in this section under the group stays; the rest join it.
       var anchorItems = list.filter(function (a) { return a.subgroup === group || (spec[2] && spec[2].test(a.subgroup || "")); });
       var anchor = anchorItems.length ? Math.max.apply(null, anchorItems.map(function (a) { return a.sort_order || 0; })) : null;
       var have = {}; list.forEach(function (a) { if (a.subgroup === group) have[a.id] = true; });
       list.forEach(function (a, i) {
-        if (!have[a.id] && isHarp(a)) { list[i] = Object.assign({}, a, { subgroup: group, sort_order: anchor == null ? a.sort_order : anchor + 0.5 }); have[a.id] = true; }
+        if (!have[a.id] && test(a) && (!spec[3] || !a.subgroup || (spec[2] && spec[2].test(a.subgroup)))) { list[i] = Object.assign({}, a, { subgroup: group, sort_order: anchor == null ? a.sort_order : anchor + 0.5 }); have[a.id] = true; }
       });
-      harps.forEach(function (a) {
-        if (have[a.id]) return;
+      shared.forEach(function (a) {
+        if (have[a.id] || (spec[3] && a.category === cat)) return;
         list.push(Object.assign({}, a, { category: cat, subgroup: group, sort_order: anchor == null ? 1e6 : anchor + 0.5 }));
         have[a.id] = true;
       });
       list.sort(function (x, y) { return (x.sort_order || 0) - (y.sort_order || 0) || String(x.name).localeCompare(String(y.name)); });
     });
   }
+  function placeHarps(byCat) { placeShared(byCat, isHarp, [["instrumental", "Harpists", /^cellist/i], ["ramadan", "Harp", null]]); }
+  function placeLiveArt(byCat) { placeShared(byCat, isLiveArt, [["specialist", "Live Artists", /^live art/i, true], ["ramadan", "Live Artists", /^live art/i, true]]); }
 
   GHDB.client().then(function (sb) {
     if (!sb) return;
@@ -190,6 +197,7 @@
         var byCat = {};
         r.data.forEach(function (a) { (byCat[a.category] = byCat[a.category] || []).push(a); });
         placeHarps(byCat);
+        placeLiveArt(byCat);
         var style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
         Array.prototype.forEach.call(document.querySelectorAll(".roster-list > .cat-section[id]"), function (section) {
           var items = byCat[section.id] || [];
