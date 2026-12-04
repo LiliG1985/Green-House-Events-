@@ -297,7 +297,7 @@
       '<label class="field">Full legal name<input type="text" id="pLegal" value="' + esc(p.legal_name || "") + '"></label>' +
       '<label class="field">Email<input type="email" id="pEmail" value="' + esc(p.email || "") + '"></label>' +
       '<label class="field">Phone<input type="text" id="pPhone" value="' + esc(p.phone || "") + '"></label>' +
-      '<label class="field">WhatsApp <span class="hint">Only if different from their phone</span><input type="text" id="pWhatsapp" value="' + esc(p.whatsapp || "") + '"></label>' +
+      '<label class="field">WhatsApp <span class="hint">Only if different from their phone</span><input type="text" id="pWhatsapp"' + (p.whatsapp ? ' data-had="1"' : "") + ' value="' + esc(p.whatsapp || "") + '"></label>' +
       '<label class="field">Based in<input type="text" id="pBased" value="' + esc(p.based_in || "") + '"></label>' +
       '<label class="field">Languages<input type="text" id="pLang" value="' + esc(p.languages || "") + '"></label>' +
       '<label class="field">Rates<input type="text" id="pRates" value="' + esc(p.rates || "") + '"></label>' +
@@ -347,18 +347,28 @@
       rates: val("pRates"), notes: val("pNotes"), video_links: val("pVideos"), audio_link: val("pAudio"),
       instagram: val("pInstagram"), website: val("pWebsite"), portfolio_link: val("pPortfolio")
     };
-    addWa(priv, val("pWhatsapp"), p);
+    if (val("pWhatsapp")) priv.whatsapp = val("pWhatsapp"); else if ($("#pWhatsapp") && $("#pWhatsapp").getAttribute("data-had")) priv.whatsapp = null;
+    // Saves the private details; if the database doesn't have the WhatsApp column yet, saves without it.
+    var savePriv = function () {
+      return sb.from("artist_private").upsert(priv).then(function (r) {
+        if (r.error && "whatsapp" in priv && /whatsapp/i.test(r.error.message || "")) {
+          delete priv.whatsapp; toast("WhatsApp number not saved: run the WhatsApp SQL in Supabase first.", true);
+          return sb.from("artist_private").upsert(priv);
+        }
+        return r;
+      }).then(must);
+    };
     var done = function () { btn.disabled = false; btn.textContent = id ? "Save changes" : "Create artist"; };
     var step;
     if (id) {
       step = sb.from("artists").update(pub).eq("id", id).then(must).then(function () {
-        priv.artist_id = id; return sb.from("artist_private").upsert(priv).then(must);
+        priv.artist_id = id; return savePriv();
       }).then(function () { toast("Saved"); viewArtist(id); });
     } else {
       pub.slug = slugify(pub.name) + "-" + GHDB.uuid().slice(0, 6);
       step = sb.from("artists").insert(pub).select("id").single().then(must).then(function (row) {
         priv.artist_id = row.id;
-        return sb.from("artist_private").upsert(priv).then(must).then(function () {
+        return savePriv().then(function () {
           if (thenSlide) { toast("Artist created. Now build their slide."); location.hash = "#/slides/new/" + row.id + "?back=" + encodeURIComponent("#/artists/" + row.id); return; }
           toast("Artist created. Now add photos, then use Create slide to make their proposal slide."); location.hash = "#/artists/" + row.id;
         });
