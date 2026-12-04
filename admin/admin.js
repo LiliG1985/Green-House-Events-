@@ -753,7 +753,12 @@
     return d.length > 6 ? d : null;
   }
   // Their WhatsApp number when it's different from their phone (e.g. a home-country WhatsApp).
-  function waOf(o) { return (o && (o.whatsapp || o.phone)) || ""; }
+  function waOf(o) {
+    if (!o) return "";
+    if (o.whatsapp) return o.whatsapp;
+    var m = String(o.phone || "").match(/\(WhatsApp:\s*([^)]+)\)/i); // sent before the WhatsApp column existed
+    return m ? m[1] : o.phone || "";
+  }
   function addWa(row, v, rec) { if (v || (rec && "whatsapp" in rec)) row.whatsapp = v || null; return row; }
   function waRow(label, v) { return v ? [[label, v]] : []; }
   function waLink(p, text) { var d = waNumber(p); return d ? "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "") : null; }
@@ -765,7 +770,7 @@
       var appRow = !r.error && r.data && r.data[0] ? r.data[0] : null;
       var sentAt = appRow ? appRow.welcomed_at : p.welcomed_at;
       var who = { full_name: (appRow && appRow.full_name) || p.legal_name || a.name, applicant_type: "performer" };
-      var phone = function () { return val("pWhatsapp") || val("pPhone") || p.whatsapp || p.phone || ""; };
+      var phone = function () { return val("pWhatsapp") || waOf({ phone: val("pPhone") }) || waOf(p); };
       var draw = function () {
         box.innerHTML = '<div class="welcome-box"><h3>Welcome message</h3>' +
           (waNumber(phone()) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(phone()) + '. You can edit it first.</p>' +
