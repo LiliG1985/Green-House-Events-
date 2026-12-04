@@ -400,3 +400,9 @@ create index if not exists slides_proposal_id_idx on public.slides (proposal_id)
 alter table public.applications add column if not exists welcomed_at timestamptz;
 -- Pre-built proposals: full proposals kept as a source to pick slides from.
 alter table public.proposals add column if not exists is_template boolean not null default false;
+
+-- Separate WhatsApp number (if different from phone).
+alter table public.applications add column if not exists whatsapp text check (length(whatsapp) <= 40);
+alter table public.artist_private add column if not exists whatsapp text check (length(whatsapp) <= 40);
+alter table public.crew add column if not exists whatsapp text check (length(whatsapp) <= 40);
+alter table public.suppliers add column if not exists whatsapp text check (length(whatsapp) <= 40);

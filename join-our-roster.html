@@ -622,8 +622,16 @@
                         <input type="email" id="af-email" name="email" required placeholder="you@email.com">
                     </div>
                     <div class="form-field">
-                        <label for="af-phone">Phone / WhatsApp</label>
+                        <label for="af-phone">Phone number</label>
                         <input type="tel" id="af-phone" name="phone" required placeholder="+971 5X XXX XXXX">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="af-whatsapp">WhatsApp number (if different)</label>
+                        <input type="tel" id="af-whatsapp" name="whatsapp" placeholder="e.g. +44 7XXX XXXXXX">
+                        <span class="form-hint">Leave blank if your WhatsApp is on the number above. Include your country code.</span>
                     </div>
                 </div>
 
@@ -951,7 +959,16 @@
                         portfolio_link: field("portfolio_link"), website: crew ? null : field("website"), photos: paths, consent: true
                     };
                     if (crew) { row.cv_path = cvPath; row.linkedin = field("linkedin"); row.experience_years = field("experience_years"); row.availability = field("availability"); row.visa_status = field("visa_status"); }
-                    return sb.from("applications").insert(row);
+                    var wa = field("whatsapp");
+                    if (wa && wa.replace(/\D/g, "") !== (row.phone || "").replace(/\D/g, "")) row.whatsapp = wa;
+                    return sb.from("applications").insert(row).then(function (r) {
+                        // Older database without the WhatsApp column: keep the number in the phone field instead.
+                        if (r.error && row.whatsapp && /whatsapp/i.test(r.error.message || "")) {
+                            row.phone = row.phone + " (WhatsApp: " + row.whatsapp + ")"; delete row.whatsapp;
+                            return sb.from("applications").insert(row);
+                        }
+                        return r;
+                    });
                 }).then(function (r) { if (r.error) throw r.error; });
             })
             .then(function () {

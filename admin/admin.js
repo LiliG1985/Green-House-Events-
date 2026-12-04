@@ -296,7 +296,8 @@
       '<div class="grid2">' +
       '<label class="field">Full legal name<input type="text" id="pLegal" value="' + esc(p.legal_name || "") + '"></label>' +
       '<label class="field">Email<input type="email" id="pEmail" value="' + esc(p.email || "") + '"></label>' +
-      '<label class="field">Phone / WhatsApp<input type="text" id="pPhone" value="' + esc(p.phone || "") + '"></label>' +
+      '<label class="field">Phone<input type="text" id="pPhone" value="' + esc(p.phone || "") + '"></label>' +
+      '<label class="field">WhatsApp <span class="hint">Only if different from their phone</span><input type="text" id="pWhatsapp" value="' + esc(p.whatsapp || "") + '"></label>' +
       '<label class="field">Based in<input type="text" id="pBased" value="' + esc(p.based_in || "") + '"></label>' +
       '<label class="field">Languages<input type="text" id="pLang" value="' + esc(p.languages || "") + '"></label>' +
       '<label class="field">Rates<input type="text" id="pRates" value="' + esc(p.rates || "") + '"></label>' +
@@ -346,6 +347,7 @@
       rates: val("pRates"), notes: val("pNotes"), video_links: val("pVideos"), audio_link: val("pAudio"),
       instagram: val("pInstagram"), website: val("pWebsite"), portfolio_link: val("pPortfolio")
     };
+    addWa(priv, val("pWhatsapp"), p);
     var done = function () { btn.disabled = false; btn.textContent = id ? "Save changes" : "Create artist"; };
     var step;
     if (id) {
@@ -565,11 +567,11 @@
       if (!x) { app.innerHTML = '<p class="center muted">Application not found. <a href="#/applications">Back</a></p>'; return; }
       var isSup = x.applicant_type === "supplier", isCrew = x.applicant_type === "crew", isPrivate = isSup || isCrew;
       var facts = isCrew ? [["Type", "Freelance event crew"], ["Full name", x.full_name], ["Role", x.service_type], ["Experience", x.experience_years],
-          ["Availability", x.availability], ["UAE work status", x.visa_status], ["Email", x.email], ["Phone / WhatsApp", x.phone], ["Based in", x.based_in],
-          ["Key skills", x.skills], ["Languages", x.languages], ["LinkedIn", x.linkedin], ["Instagram / social", x.social], ["Portfolio", x.portfolio_link], ["Applied", fmtDate(x.created_at)]]
+          ["Availability", x.availability], ["UAE work status", x.visa_status], ["Email", x.email], ["Phone", x.phone]].concat(waRow("WhatsApp", x.whatsapp), [["Based in", x.based_in],
+          ["Key skills", x.skills], ["Languages", x.languages], ["LinkedIn", x.linkedin], ["Instagram / social", x.social], ["Portfolio", x.portfolio_link], ["Applied", fmtDate(x.created_at)]])
         : (isSup ? [["Type", "Supplier / partner"], ["Company", x.company], ["Stocks in-house", x.service_type ? x.service_type.split(/;\s*/).join("\n") : null], ["Also offers (Other)", x.skills], ["Contact name", x.full_name]]
                          : [["Full name", x.full_name], ["Act / stage name", x.act_name], ["Category", x.category]]).concat([["Email", x.email],
-        ["Phone / WhatsApp", x.phone], ["Based in", x.based_in], ["Skills / genres", x.skills], ["Languages", x.languages],
+        ["Phone", x.phone]], waRow("WhatsApp", x.whatsapp), [["Based in", x.based_in], ["Skills / genres", x.skills], ["Languages", x.languages],
         ["Instagram", x.social], ["Website", x.website], ["Portfolio", x.portfolio_link], ["Applied", fmtDate(x.created_at)]]).filter(function (f) { return !(isSup && /Skills \/ genres|Languages/.test(f[0])); });
       var linkedin = x.linkedin && !/^https?:/i.test(x.linkedin) ? "https://" + x.linkedin.replace(/^\/+/, "") : x.linkedin;
       facts = facts.map(function (f) { return f[0] === "LinkedIn" ? [f[0], linkedin] : f; });
@@ -586,7 +588,7 @@
         STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === x.status ? " selected" : "") + ">" + s.charAt(0).toUpperCase() + s.slice(1) + "</option>"; }).join("") +
         '</select></label><span></span><label class="field span2">Internal notes<textarea id="apNotes">' + esc(x.admin_notes || "") + "</textarea></label></div>" +
         '<div class="welcome-box" id="welcomeBox"' + (x.status === "approved" ? "" : " hidden") + '><h3>Welcome message</h3>' +
-        (waNumber(x.phone) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(x.phone) + '. You can edit it first.</p>' +
+        (waNumber(waOf(x)) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(waOf(x)) + '. You can edit it first.</p>' +
           '<textarea id="welcomeText" rows="4">' + esc(welcomeText(x)) + '</textarea><a class="btn primary" id="welcomeBtn" href="#" target="_blank" rel="noopener">' + (x.welcomed_at ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
           '<p class="welcome-status" id="welcomeStatus">' + (x.welcomed_at ? "&#10003; Introduction made: welcome sent on " + fmtDate(x.welcomed_at) + ' &middot; <a href="#" id="welcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="welcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
           : '<p class="muted small">There&rsquo;s no valid phone number on this application, so WhatsApp can&rsquo;t be opened.</p>') + "</div></section>" +
@@ -619,7 +621,7 @@
         });
       };
       if (wb) {
-        var setWa = function () { wb.href = waLink(x.phone, $("#welcomeText").value); };
+        var setWa = function () { wb.href = waLink(waOf(x), $("#welcomeText").value); };
         setWa(); $("#welcomeText").addEventListener("input", setWa);
         // The link opens WhatsApp in a new tab; record the introduction at the same moment.
         wb.addEventListener("click", function () { markWelcome(true).then(function (ok) { if (ok) { toast("Welcome marked as sent"); setTimeout(function () { viewApplication(id); }, 800); } }).catch(fail); });
@@ -673,7 +675,7 @@
       role: x.skills || null, bio: null, published: false, sort_order: 999 }).select("id").single().then(must)
       .then(function (row) {
         artistId = row.id;
-        return sb.from("artist_private").upsert({ artist_id: artistId, legal_name: x.full_name, email: x.email, phone: x.phone,
+        return sb.from("artist_private").upsert({ artist_id: artistId, legal_name: x.full_name, email: x.email, phone: x.phone, whatsapp: x.whatsapp || undefined,
           based_in: x.based_in, languages: x.languages, video_links: x.video_links, instagram: insta, website: site,
           portfolio_link: x.portfolio_link || null,
           notes: (x.bio ? "From application:\n" + x.bio : null) }).then(must);
@@ -750,6 +752,10 @@
     else if (/^5\d{8}$/.test(d)) d = "971" + d;
     return d.length > 6 ? d : null;
   }
+  // Their WhatsApp number when it's different from their phone (e.g. a home-country WhatsApp).
+  function waOf(o) { return (o && (o.whatsapp || o.phone)) || ""; }
+  function addWa(row, v, rec) { if (v || (rec && "whatsapp" in rec)) row.whatsapp = v || null; return row; }
+  function waRow(label, v) { return v ? [[label, v]] : []; }
   function waLink(p, text) { var d = waNumber(p); return d ? "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : "") : null; }
   // Welcome WhatsApp on an artist's profile. The "introduction made" date is kept on their
   // application when they came from one, otherwise on their private details.
@@ -759,13 +765,13 @@
       var appRow = !r.error && r.data && r.data[0] ? r.data[0] : null;
       var sentAt = appRow ? appRow.welcomed_at : p.welcomed_at;
       var who = { full_name: (appRow && appRow.full_name) || p.legal_name || a.name, applicant_type: "performer" };
-      var phone = function () { return val("pPhone") || p.phone || ""; };
+      var phone = function () { return val("pWhatsapp") || val("pPhone") || p.whatsapp || p.phone || ""; };
       var draw = function () {
         box.innerHTML = '<div class="welcome-box"><h3>Welcome message</h3>' +
           (waNumber(phone()) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(phone()) + '. You can edit it first.</p>' +
             '<textarea id="aWelcomeText" rows="4">' + esc(welcomeText(who)) + '</textarea><a class="btn primary" id="aWelcomeBtn" href="#" target="_blank" rel="noopener">' + (sentAt ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
             '<p class="welcome-status">' + (sentAt ? "&#10003; Introduction made: welcome sent on " + fmtDate(sentAt) + ' &middot; <a href="#" id="aWelcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="aWelcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
-            : '<p class="muted small">Add their phone / WhatsApp number above to send them a welcome message.</p>') + "</div>";
+            : '<p class="muted small">Add their phone or WhatsApp number above to send them a welcome message.</p>') + "</div>";
         var b = $("#aWelcomeBtn");
         if (b) {
           var setWa = function () { b.href = waLink(phone(), $("#aWelcomeText").value); };
@@ -811,7 +817,7 @@
       '<select id="cSkill"><option value="">All skills</option>' + CREW_SKILLS.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (k) { return "<option" + (k === crewState.skill ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>" +
       '<select id="cKind"><option value="">Freelancers and staff</option><option value="freelancer"' + (crewState.kind === "freelancer" ? " selected" : "") + '>Freelancers</option><option value="staff"' + (crewState.kind === "staff" ? " selected" : "") + ">Staff</option></select>" +
       '<span class="count" id="cCount"></span></div><div id="crewWrap"><p class="muted">Loading&hellip;</p></div>';
-    sb.from("crew").select("id,full_name,kind,status,role,based_in,phone,email,availability,languages,skills,rating,photo_path,updated_at").order("full_name").range(0, 4999).then(function (r) {
+    sb.from("crew").select("*").order("full_name").range(0, 4999).then(function (r) {
       if (noCrewTable(r.error)) return crewSetup();
       if (r.error) return fail(r.error);
       var all = r.data, urls = {};
@@ -835,7 +841,7 @@
         if (!rows.length) { $("#crewWrap").innerHTML = '<p class="muted center">' + (all.length ? "Nobody matches." : "No one on the roster yet. Add people here, or use Add to crew roster on an event crew application.") + "</p>"; return; }
         $("#crewWrap").innerHTML = '<table class="list"><thead><tr><th></th><th>Name</th><th>Role</th><th class="hide-m">Based in</th><th class="hide-m">Availability</th><th>Status</th><th></th></tr></thead><tbody>' +
           rows.map(function (p) {
-            var wa = waLink(p.phone);
+            var wa = waLink(waOf(p));
             return "<tr><td>" + (p.photo_path ? '<img class="thumb" data-cphoto="' + esc(p.photo_path) + '" alt="">' : '<div class="thumb empty">No photo</div>') + "</td>" +
               '<td class="name"><a href="#/crew/' + p.id + '">' + esc(p.full_name) + '</a><div class="sub">' + (p.kind === "staff" ? "Staff" : "Freelancer") + (p.rating ? " &middot; " + "&#9733;".repeat(p.rating) : "") + "</div></td>" +
               "<td>" + esc(p.role || "") + '</td><td class="hide-m sub">' + esc(p.based_in || "") + '</td><td class="hide-m sub">' + esc(p.availability || "") + "</td>" +
@@ -864,7 +870,7 @@
       var f = function (key, label, extra) { return '<label class="field' + (extra && extra.wide ? " span2" : "") + '">' + label + (extra && extra.hint ? ' <span class="hint">' + extra.hint + "</span>" : "") +
         (extra && extra.area ? '<textarea id="c_' + key + '" rows="' + (extra.rows || 4) + '">' + esc(p[key] || "") + "</textarea>" : '<input type="' + ((extra && extra.type) || "text") + '" id="c_' + key + '" value="' + esc(p[key] || "") + '"' + (extra && extra.list ? ' list="' + extra.list + '"' : "") + ">") + "</label>"; };
       var sel = function (key, label, opts) { return '<label class="field">' + label + '<select id="c_' + key + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(p[key] || "") === String(o[0]) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>"; };
-      var wa = waLink(p.phone);
+      var wa = waLink(waOf(p));
       app.innerHTML = '<div class="pagehead"><div><a href="#/crew" class="small">&larr; Crew &amp; Staff</a><h1>' + esc(p.full_name || "Add person") + "</h1>" +
         (id ? '<span class="pill crew-' + p.status + '">' + crewLabel(p.status) + "</span>" : "") + "</div>" +
         '<div class="toolbar">' + (p.email ? '<a class="btn" href="mailto:' + esc(p.email) + '">Email</a>' : "") + (wa ? '<a class="btn" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
@@ -875,8 +881,8 @@
         '<section class="panel private crew-main"><h2>Details <span class="lock">Private</span></h2><div class="grid2">' +
         f("full_name", "Full name") + f("role", "Role", { list: "crewRoles" }) +
         sel("kind", "Type", [["freelancer", "Freelancer"], ["staff", "Staff"]]) + sel("status", "Status", CREW_STATUS) +
-        f("phone", "Phone / WhatsApp") + f("email", "Email", { type: "email" }) +
-        f("based_in", "Based in") + f("languages", "Languages") +
+        f("phone", "Phone") + f("whatsapp", "WhatsApp", { hint: "Only if different from their phone" }) +
+        f("email", "Email", { type: "email" }) + f("based_in", "Based in") + f("languages", "Languages") + "<span></span>" +
         f("experience_years", "Experience") + f("availability", "Availability") +
         f("visa_status", "UAE work status") + f("day_rate", "Rate", { hint: "Private, e.g. AED 900 per day" }) +
         skillPicker(p.skills) +
@@ -887,7 +893,7 @@
         '<section class="panel"><h2>CV</h2><div id="cCvBox">' + (p.cv_path ? '<button class="btn" type="button" id="cCvOpen">Open CV (' + esc(p.cv_path.split(".").pop().toUpperCase()) + ")</button> " : '<span class="muted">No CV yet.</span> ') +
         '<label class="btn small">' + (p.cv_path ? "Replace CV" : "Add CV") + '<input type="file" id="cCv" accept=".pdf,.doc,.docx" hidden></label>' + (p.cv_path ? ' <button class="btn small danger" type="button" id="cCvRm">Remove CV</button>' : "") + '<span class="muted small" id="cCvNote"></span></div></section>' +
         (id ? '<section class="panel"><div class="welcome-box"><h3>Welcome message</h3>' +
-          (waNumber(p.phone) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(p.phone) + '. You can edit it first.</p>' +
+          (waNumber(waOf(p)) ? '<p class="muted small">Opens WhatsApp with this message ready to send to ' + esc(waOf(p)) + '. You can edit it first.</p>' +
             '<textarea id="cWelcomeText" rows="4">' + esc(crewWelcomeText(p)) + '</textarea><a class="btn primary" id="cWelcomeBtn" href="#" target="_blank" rel="noopener">' + (p.welcomed_at ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
             '<p class="welcome-status">' + (p.welcomed_at ? "&#10003; Introduction made: welcome sent on " + fmtDate(p.welcomed_at) + ' &middot; <a href="#" id="cWelcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="cWelcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
             : '<p class="muted small">Add a phone number above and save to send them a welcome on WhatsApp.</p>') + "</div></section>" : "") +
@@ -901,7 +907,7 @@
         });
       };
       if ($("#cWelcomeBtn")) {
-        var cSetWa = function () { $("#cWelcomeBtn").href = waLink(p.phone, $("#cWelcomeText").value); };
+        var cSetWa = function () { $("#cWelcomeBtn").href = waLink(waOf(p), $("#cWelcomeText").value); };
         cSetWa(); $("#cWelcomeText").addEventListener("input", cSetWa);
         $("#cWelcomeBtn").addEventListener("click", function () { cMark(true).then(function (ok) { if (ok) { toast("Welcome marked as sent"); setTimeout(function () { viewCrewPerson(id); }, 800); } }).catch(fail); });
       }
@@ -929,6 +935,7 @@
       $("#cSave").addEventListener("click", function () {
         var btn = this, row = {};
         ["full_name", "role", "kind", "status", "phone", "email", "based_in", "languages", "experience_years", "availability", "visa_status", "day_rate", "linkedin", "social", "portfolio_link", "notes"].forEach(function (k) { row[k] = val("c_" + k); });
+        addWa(row, val("c_whatsapp"), p);
         row.skills = readSkills() || null;
         row.rating = val("c_rating") ? parseInt(val("c_rating"), 10) : null;
         if (!row.full_name) { toast("Add their name first", true); return; }
@@ -1003,7 +1010,7 @@
     var notes = ["Moved from artist profile: " + a.name + (a.subgroup ? " (" + a.subgroup + ")" : ""), a.bio ? "Bio: " + a.bio : "", val("pNotes") || p.notes || "", x && x.bio ? "From their application:\n" + x.bio : ""].filter(Boolean).join("\n\n");
     var cid;
     sb.from("crew").insert({ full_name: name, kind: "freelancer", status: "potential", role: "Freelance Performer",
-      email: val("pEmail") || p.email || (x && x.email) || null, phone: val("pPhone") || p.phone || (x && x.phone) || null,
+      email: val("pEmail") || p.email || (x && x.email) || null, phone: val("pPhone") || p.phone || (x && x.phone) || null, whatsapp: val("pWhatsapp") || p.whatsapp || (x && x.whatsapp) || undefined,
       based_in: val("pBased") || p.based_in || (x && x.based_in) || null, languages: val("pLang") || p.languages || (x && x.languages) || null,
       day_rate: val("pRates") || p.rates || null, skills: skills.join("; ") || null, social: val("pInstagram") || p.instagram || (x && x.social) || null,
       portfolio_link: links || null, experience_years: (x && x.experience_years) || null, availability: (x && x.availability) || null, visa_status: (x && x.visa_status) || null,
@@ -1033,7 +1040,7 @@
     var perf = x.applicant_type !== "crew", label = btn.textContent;
     var links = [x.portfolio_link, x.video_links, x.audio_link, x.website].filter(Boolean).join("\n");
     sb.from("crew").insert({ full_name: x.full_name, kind: "freelancer", status: "potential", role: perf ? "Freelance Performer" : x.service_type, experience_years: x.experience_years || null,
-      availability: x.availability || null, visa_status: x.visa_status || null, email: x.email, phone: x.phone, based_in: x.based_in, languages: x.languages,
+      availability: x.availability || null, visa_status: x.visa_status || null, email: x.email, phone: x.phone, whatsapp: x.whatsapp || undefined, based_in: x.based_in, languages: x.languages,
       skills: perf ? [x.category && x.category !== "Other" ? x.category : "", x.skills].filter(Boolean).join("; ") : x.skills,
       linkedin: x.linkedin || null, social: x.social, portfolio_link: perf ? links || null : x.portfolio_link, application_id: x.id,
       notes: [perf && x.act_name ? "Act name on application: " + x.act_name : "", x.bio ? "From their application:\n" + x.bio : ""].filter(Boolean).join("\n\n") || null }).select("id").single().then(function (r) {
@@ -1215,7 +1222,7 @@
       '<div class="toolbar"><input type="text" id="sQ" placeholder="Search company, contact, service or area" value="' + esc(supState.q) + '">' +
       '<select id="sSvc"><option value="">All services</option>' + SUP_GROUPS.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (s) { return "<option" + (s === supState.service ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</optgroup>"; }).join("") + "</select>" +
       '<span class="count" id="sCount"></span></div><div id="supWrap"><p class="muted">Loading&hellip;</p></div>';
-    sb.from("suppliers").select("id,company,contact_name,status,services,other_services,based_in,phone,email,rating,photo_path").order("company").range(0, 4999).then(function (r) {
+    sb.from("suppliers").select("*").order("company").range(0, 4999).then(function (r) {
       if (noSupTable(r.error)) return supSetup();
       if (r.error) return fail(r.error);
       var all = r.data, urls = {};
@@ -1235,7 +1242,7 @@
         if (!rows.length) { $("#supWrap").innerHTML = '<p class="muted center">' + (all.length ? "No suppliers match." : "No suppliers yet. Add them here, or use Add to supplier list on a supplier application.") + "</p>"; return; }
         $("#supWrap").innerHTML = '<table class="list"><thead><tr><th></th><th>Company</th><th>Services</th><th class="hide-m">Based in</th><th>Status</th><th></th></tr></thead><tbody>' +
           rows.map(function (p) {
-            var wa = waLink(p.phone);
+            var wa = waLink(waOf(p));
             return "<tr><td>" + (p.photo_path ? '<img class="thumb" data-sphoto="' + esc(p.photo_path) + '" alt="">' : '<div class="thumb empty">No logo</div>') + "</td>" +
               '<td class="name"><a href="#/suppliers/' + p.id + '">' + esc(p.company) + '</a><div class="sub">' + esc(p.contact_name || "") + (p.rating ? " &middot; " + "&#9733;".repeat(p.rating) : "") + "</div></td>" +
               '<td class="sub">' + esc(shortList(p.services)) + (p.other_services ? (p.services ? " &middot; " : "") + "+ other" : "") + '</td><td class="hide-m sub">' + esc(p.based_in || "") + "</td>" +
@@ -1263,7 +1270,7 @@
         (extra && extra.area ? '<textarea id="s_' + key + '" rows="' + (extra.rows || 4) + '">' + esc(p[key] || "") + "</textarea>" : '<input type="' + ((extra && extra.type) || "text") + '" id="s_' + key + '" value="' + esc(p[key] || "") + '">') + "</label>"; };
       var sel = function (key, label, opts) { return '<label class="field">' + label + '<select id="s_' + key + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(p[key] || "") === String(o[0]) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>"; };
       var extraKnown = have.filter(function (s) { return !SUP_GROUPS.some(function (g) { return g[1].indexOf(s) >= 0; }); });
-      var wa = waLink(p.phone);
+      var wa = waLink(waOf(p));
       app.innerHTML = '<div class="pagehead"><div><a href="#/suppliers" class="small">&larr; Suppliers</a><h1>' + esc(p.company || "Add supplier") + "</h1>" +
         (id ? '<span class="pill sup-' + p.status + '">' + supLabel(p.status) + "</span>" : "") + "</div>" +
         '<div class="toolbar">' + (p.email ? '<a class="btn" href="mailto:' + esc(p.email) + '">Email</a>' : "") + (wa ? '<a class="btn" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") +
@@ -1273,9 +1280,9 @@
         '<section class="panel private crew-main"><h2>Details <span class="lock">Private</span></h2><div class="grid2">' +
         f("company", "Company") + f("contact_name", "Contact name") +
         sel("status", "Status", SUP_STATUS) + sel("rating", "Your rating", [["", "Not rated"], ["5", "★★★★★ Excellent"], ["4", "★★★★ Very good"], ["3", "★★★ Good"], ["2", "★★ Fair"], ["1", "★ Poor"]]) +
-        f("phone", "Phone / WhatsApp") + f("email", "Email", { type: "email" }) +
-        f("based_in", "Based in / covers") + f("website", "Website") +
-        f("social", "Instagram / social") + f("portfolio_link", "Portfolio / company profile") +
+        f("phone", "Phone") + f("whatsapp", "WhatsApp", { hint: "Only if different from their phone" }) +
+        f("email", "Email", { type: "email" }) + f("based_in", "Based in / covers") + f("website", "Website") +
+        f("social", "Instagram / social") + f("portfolio_link", "Portfolio / company profile", { wide: true }) +
         f("pricing_notes", "Pricing notes", { area: true, wide: true, rows: 3, hint: "Private, e.g. rate card, minimum order, payment terms" }) +
         f("notes", "Notes", { area: true, wide: true, rows: 5, hint: "Jobs done, quality, reliability, who to ask for..." }) +
         "</div></section></div>" +
@@ -1296,6 +1303,7 @@
       $("#sSave").addEventListener("click", function () {
         var btn = this, row = {};
         ["company", "contact_name", "status", "phone", "email", "based_in", "website", "social", "portfolio_link", "pricing_notes", "notes", "other_services"].forEach(function (k) { row[k] = val("s_" + k); });
+        addWa(row, val("s_whatsapp"), p);
         row.rating = val("s_rating") ? parseInt(val("s_rating"), 10) : null;
         row.services = $all("[data-svc]").filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).join("; ") || null;
         if (!row.company) { toast("Add the company name first", true); return; }
@@ -1326,7 +1334,7 @@
     btn.disabled = true; btn.textContent = "Adding...";
     var sid;
     sb.from("suppliers").insert({ company: x.company || x.full_name, contact_name: x.full_name, status: "potential", services: x.service_type, other_services: x.skills,
-      email: x.email, phone: x.phone, based_in: x.based_in, website: x.website, social: x.social, portfolio_link: x.portfolio_link || x.video_links || null, application_id: x.id,
+      email: x.email, phone: x.phone, whatsapp: x.whatsapp || undefined, based_in: x.based_in, website: x.website, social: x.social, portfolio_link: x.portfolio_link || x.video_links || null, application_id: x.id,
       notes: x.bio ? "From their application:\n" + x.bio : null }).select("id").single().then(function (r) {
       if (noSupTable(r.error)) throw new Error("Run the add-supplier-list SQL in Supabase first, then try again.");
       return must(r);
