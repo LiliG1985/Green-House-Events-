@@ -573,6 +573,11 @@
                          : [["Full name", x.full_name], ["Act / stage name", x.act_name], ["Category", x.category]]).concat([["Email", x.email],
         ["Phone", x.phone]], waRow("WhatsApp", x.whatsapp), [["Based in", x.based_in], ["Skills / genres", x.skills], ["Languages", x.languages],
         ["Instagram", x.social], ["Website", x.website], ["Portfolio", x.portfolio_link], ["Applied", fmtDate(x.created_at)]]).filter(function (f) { return !(isSup && /Skills \/ genres|Languages/.test(f[0])); });
+      // Uploaded videos: in video_files, or listed as "[uploaded] path" lines from before that column existed.
+      var vidFiles = (Array.isArray(x.video_files) ? x.video_files : []).slice();
+      var vidLinks = String(x.video_links || "").split("\n").filter(function (l) {
+        var m = l.match(/^\[uploaded\]\s*(\S+)/); if (m) { vidFiles.push(m[1]); return false; } return true;
+      }).join("\n");
       var linkedin = x.linkedin && !/^https?:/i.test(x.linkedin) ? "https://" + x.linkedin.replace(/^\/+/, "") : x.linkedin;
       facts = facts.map(function (f) { return f[0] === "LinkedIn" ? [f[0], linkedin] : f; });
       app.innerHTML = '<div class="pagehead"><div><a href="#/applications" class="small">&larr; All applications</a><h1>' + esc(isSup ? (x.company || x.full_name) : (x.act_name || x.full_name)) + '</h1><span class="pill ' + x.status + '">' + x.status + "</span>" + (isSup ? ' <span class="pill hidden">Supplier</span>' : isCrew ? ' <span class="pill hidden">Event crew</span>' : "") +
@@ -580,9 +585,10 @@
         '<div class="toolbar">' + (x.cv_path ? '<button class="btn primary" type="button" id="cvBtn">Open CV</button>' : "") + (isPrivate ? '<span id="crewLinkSlot"></span>' : "") + (isPrivate ? '<span class="muted small">' + (isCrew ? "Crew" : "Suppliers") + ' stay private in the dashboard and are never added to the website.</span>'
           : (x.artist_id ? '<a class="btn primary" href="#/artists/' + x.artist_id + '">Open artist profile</a>' : '<button class="btn primary" id="convertBtn" type="button">Create artist profile</button>') + '<span id="crewLinkSlot"></span>') + "</div></div>" +
         '<section class="panel"><h2>Photos</h2><div class="photos" id="appPhotos">' + (x.photos && x.photos.length ? '<p class="muted">Loading photos&hellip;</p>' : '<p class="muted">No ' + (isCrew ? "photo" : "photos") + " sent.</p>") + "</div></section>" +
+        (vidFiles.length ? '<section class="panel"><h2>Uploaded videos</h2><p class="muted small">Download them to put on YouTube, then paste the YouTube links into their artist profile.</p><div class="app-vids" id="appVids"><p class="muted">Loading videos&hellip;</p></div></section>' : "") +
         '<section class="panel private"><h2>Details <span class="lock">Private</span></h2><dl class="facts">' +
         facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + (f[1] ? (f[0] === "Email" ? '<a href="mailto:' + esc(f[1]) + '">' + esc(f[1]) + "</a>" : linkify(f[1])) : '<span class="muted">-</span>') + "</dd>"; }).join("") +
-        "<dt>" + (isCrew ? "Experience &amp; past events" : "About") + "</dt><dd>" + linkify(x.bio || "-") + "</dd>" + (isCrew ? "" : "<dt>" + (isSup ? "Portfolio links" : "Video links") + "</dt><dd>" + linkify(x.video_links || "-") + "</dd>") +
+        "<dt>" + (isCrew ? "Experience &amp; past events" : "About") + "</dt><dd>" + linkify(x.bio || "-") + "</dd>" + (isCrew ? "" : "<dt>" + (isSup ? "Portfolio links" : "Video links") + "</dt><dd>" + linkify(vidLinks || "-") + "</dd>") +
         (isCrew ? "<dt>CV</dt><dd>" + (x.cv_path ? '<a href="#" id="cvLink">Open CV (' + esc(x.cv_path.split(".").pop().toUpperCase()) + ")</a>" : '<span class="muted">No CV sent</span>') + "</dd>" : "") + "</dl></section>" +
         '<section class="panel"><h2>Review</h2><div class="grid2"><label class="field">Status<select id="apStatus">' +
         STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === x.status ? " selected" : "") + ">" + s.charAt(0).toUpperCase() + s.slice(1) + "</option>"; }).join("") +
@@ -601,6 +607,21 @@
             return u.signedUrl ? '<div class="photo"><a href="' + esc(u.signedUrl) + '" target="_blank" rel="noopener"><img src="' + esc(u.signedUrl) + '" alt=""></a></div>' : "";
           }).join("");
         });
+      }
+      if (vidFiles.length) {
+        var nm = String(x.act_name || x.full_name || "video").trim().split(/\s+/)[0].replace(/[^\w-]/g, "") || "video";
+        Promise.all([sb.storage.from(APP_BUCKET).createSignedUrls(vidFiles, 3600)].concat(vidFiles.map(function (v, i) {
+          return sb.storage.from(APP_BUCKET).createSignedUrls([v], 3600, { download: nm + "-video-" + (i + 1) + "." + (v.split(".").pop() || "mp4") });
+        }))).then(function (r) {
+          var play = (r[0].data || []), list = vidFiles.map(function (v, i) {
+            var d = r[i + 1].data && r[i + 1].data[0];
+            return { play: play[i] && play[i].signedUrl, dl: d && d.signedUrl, name: nm + "-video-" + (i + 1) + "." + (v.split(".").pop() || "mp4") };
+          });
+          $("#appVids").innerHTML = list.map(function (v, i) {
+            return v.play ? '<div class="app-vid"><video controls preload="metadata" playsinline src="' + esc(v.play) + '"></video><div class="app-vid-bar"><span>Video ' + (i + 1) + '</span><a class="btn small" href="' + esc(v.dl) + '" download="' + esc(v.name) + '">Download</a></div></div>'
+              : '<div class="app-vid"><p class="muted small">Video ' + (i + 1) + " could not be found.</p></div>";
+          }).join("");
+        }).catch(fail);
       }
       var openCv = function (e) {
         if (e) e.preventDefault();
@@ -640,7 +661,7 @@
       });
       $("#apDelete").addEventListener("click", function () {
         if (!confirm("Delete this application and its files? This can't be undone.")) return;
-        var files = (x.photos || []).concat(x.cv_path ? [x.cv_path] : []);
+        var files = (x.photos || []).concat(x.cv_path ? [x.cv_path] : [], vidFiles);
         (files.length ? sb.storage.from(APP_BUCKET).remove(files) : Promise.resolve())
           .then(function () { return sb.from("applications").delete().eq("id", id).then(must); })
           .then(function () { toast("Application deleted"); refreshBadge(); location.hash = "#/applications"; }).catch(fail);

@@ -280,7 +280,14 @@
         .form-hint { font-size: 0.78rem; color: var(--bg-deep); opacity: 0.6; margin-top: -0.2rem; }
         .form-field input[type="file"] { padding: 0.8rem; cursor: pointer; }
         .photo-previews { display: flex; gap: 0.7rem; flex-wrap: wrap; }
-        .photo-previews img { width: 84px; height: 112px; object-fit: cover; border: 1px solid rgba(201,168,76,0.5); }
+        .photo-previews img { width: 84px; height: 112px; object-fit: cover; border: 1px solid rgba(201,168,76,0.5); display: block; }
+        .photo-previews .pv { position: relative; }
+        .photo-previews .pv button, .vid-list button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(4,16,12,0.8); color: #fff; font-size: 14px; line-height: 22px; cursor: pointer; padding: 0; }
+        .photo-count.need { color: #a33a2a; opacity: 1; }
+        .vid-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+        .vid-list li { position: relative; padding: 0.55rem 2.2rem 0.55rem 0.8rem; border: 1px solid rgba(201,168,76,0.45); background: rgba(255,255,255,0.35); font-size: 0.85rem; color: var(--bg-deep); }
+        .vid-list li.bad { border-color: #a33a2a; color: #a33a2a; }
+        .vid-list button { top: 50%; transform: translateY(-50%); right: 8px; }
         .form-consent { display: flex; gap: 0.7rem; align-items: flex-start; font-size: 0.85rem; color: var(--bg-deep); opacity: 0.8; line-height: 1.5; }
         .form-consent input { margin-top: 0.25rem; accent-color: #C9A84C; }
         .roster-steps { list-style: none; counter-reset: st; display: grid; gap: 1.1rem; margin-top: 1.6rem; }
@@ -700,6 +707,7 @@
                 <div class="form-field">
                     <label for="af-bio" id="lbl-bio">About You / Your Act</label>
                     <textarea id="af-bio" name="bio" required placeholder="Your experience, notable venues and events, line-up options..."></textarea>
+                    <span class="form-hint" id="bioHint" data-for="performer">We use this on your profile, so please write at least 2&ndash;3 sentences about your act.</span>
                 </div>
 
                 <div class="form-field" data-for="crew" hidden>
@@ -711,6 +719,13 @@
                 <div class="form-field" data-for="performer supplier">
                     <label for="af-videos" id="lbl-videos">Video Links</label>
                     <textarea id="af-videos" name="video_links" style="min-height:80px" placeholder="YouTube, Vimeo, Instagram or Google Drive links, one per line"></textarea>
+                </div>
+
+                <div class="form-field" data-for="performer">
+                    <label for="af-vidfiles">Or Upload Your Videos</label>
+                    <input type="file" id="af-vidfiles" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm" multiple>
+                    <span class="form-hint">Up to 3 videos, MP4 or MOV, 50 MB each. For bigger files, paste a Google Drive or WeTransfer link above.</span>
+                    <ul class="vid-list" id="afVidList"></ul>
                 </div>
 
                 <div class="form-row">
@@ -734,10 +749,11 @@
                 </div>
 
                 <div class="form-field">
-                    <label for="af-photos" id="lbl-photos">Photos (up to 3)</label>
+                    <label for="af-photos" id="lbl-photos">Photos (at least 3)</label>
                     <input type="file" id="af-photos" accept="image/*" multiple>
                     <span class="form-hint" id="photoHint">Clear, high-quality performance or portrait shots work best, without logos or watermarks.</span>
                     <div class="photo-previews" id="afPreviews"></div>
+                    <span class="form-hint photo-count" id="photoCount" hidden></span>
                 </div>
 
                 <label class="form-consent">
@@ -854,9 +870,9 @@
         if (!form) return;
 
         var LABELS = {
-            performer: { title: "Apply To Perform With Us", bio: "About You / Your Act", photos: "Photos (up to 3)", social: "Instagram", portfolio: "Portfolio / EPK Link",
+            performer: { title: "Apply To Perform With Us", bio: "About You / Your Act", photos: "Photos (at least 3, up to 6)", social: "Instagram", portfolio: "Portfolio / EPK Link",
                          bioPh: "Your experience, notable venues and events, line-up options...", skills: "Instruments / Skills / Genres", skillsPh: "e.g. Oud & vocals, House & Afro House",
-                         photoHint: "Clear, high-quality performance or portrait shots work best, without logos or watermarks." },
+                         photoHint: "Clear, high-quality performance or portrait shots work best, without logos or watermarks. You can add them a few at a time." },
             crew:      { title: "Join Our Event Crew", bio: "Experience & Past Events", photos: "Headshot", social: "Instagram / Other Social", portfolio: "Portfolio / Other Link",
                          bioPh: "Recent roles, events and venues you've worked on, team sizes, the clients or agencies you've worked with...", skills: "Key Skills", skillsPh: "e.g. Show calling, run sheets, client handling, budgeting",
                          photoHint: "A clear, professional photo of you. This is required." },
@@ -881,8 +897,45 @@
             document.getElementById("photoHint").textContent = L.photoHint;
             document.getElementById("af-bio").placeholder = L.bioPh;
             fileInput.multiple = t !== "crew";
-            fileInput.required = t === "crew";
+            fileInput.required = false;
+            document.getElementById("af-bio").minLength = t === "performer" ? 120 : 0;
+            if (blobs.length > maxPhotos()) { blobs = blobs.slice(0, maxPhotos()); }
+            drawPhotos();
         }
+        var MIN_PERF_PHOTOS = 3, MAX_VIDEO = 52428800;
+        function maxPhotos() { var t = current(); return t === "crew" ? 1 : t === "performer" ? 6 : 3; }
+        function drawPhotos() {
+            previews.innerHTML = "";
+            blobs.forEach(function (b, i) {
+                var d = document.createElement("div"); d.className = "pv";
+                d.innerHTML = '<img alt=""><button type="button" aria-label="Remove photo">&times;</button>';
+                d.querySelector("img").src = URL.createObjectURL(b);
+                d.querySelector("button").addEventListener("click", function () { blobs.splice(i, 1); drawPhotos(); });
+                previews.appendChild(d);
+            });
+            var c = document.getElementById("photoCount"), perf = current() === "performer";
+            c.hidden = !perf;
+            c.classList.toggle("need", perf && blobs.length < MIN_PERF_PHOTOS);
+            if (perf && blobs.length >= MIN_PERF_PHOTOS && statusEl.classList.contains("error")) statusEl.classList.remove("show", "error");
+            c.textContent = blobs.length >= MIN_PERF_PHOTOS ? blobs.length + " photos added." : blobs.length + " of " + MIN_PERF_PHOTOS + " photos added. Please add at least " + MIN_PERF_PHOTOS + ".";
+        }
+        var vidInput = document.getElementById("af-vidfiles"), vidList = document.getElementById("afVidList"), vids = [];
+        function mb(n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB"; }
+        function drawVids() {
+            vidList.innerHTML = "";
+            vids.forEach(function (f, i) {
+                var li = document.createElement("li"), big = f.size > MAX_VIDEO;
+                li.className = big ? "bad" : "";
+                li.textContent = f.name + " \u00b7 " + mb(f.size) + (big ? " \u00b7 too big, please share a link instead" : "");
+                var b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", "Remove video"); b.innerHTML = "&times;";
+                b.addEventListener("click", function () { vids.splice(i, 1); drawVids(); });
+                li.appendChild(b); vidList.appendChild(li);
+            });
+        }
+        vidInput.addEventListener("change", function () {
+            Array.prototype.forEach.call(vidInput.files, function (f) { if (vids.length < 3) vids.push(f); });
+            vidInput.value = ""; drawVids();
+        });
         var svcBoxes = form.querySelectorAll('input[name="services"]');
         function svcPicked() { return Array.prototype.filter.call(svcBoxes, function (b) { return b.checked; }).map(function (b) { return b.value; }); }
         form.addEventListener("change", function (ev) {
@@ -899,11 +952,12 @@
         setType(current());
 
         fileInput.addEventListener("change", function () {
-            var files = Array.prototype.slice.call(fileInput.files, 0, current() === "crew" ? 1 : 3);
-            previews.innerHTML = ""; blobs = [];
-            Promise.all(files.map(function (f) { return GHDB.shrinkImage(f, 1800); })).then(function (list) {
-                blobs = list;
-                list.forEach(function (b) { var i = document.createElement("img"); i.src = URL.createObjectURL(b); previews.appendChild(i); });
+            var room = maxPhotos() - (current() === "crew" ? 0 : blobs.length);
+            var files = Array.prototype.slice.call(fileInput.files, 0, Math.max(room, 0));
+            fileInput.value = "";
+            Promise.all(files.map(function (f) { return GHDB.shrinkImage(f, 2000); })).then(function (list) {
+                blobs = current() === "crew" ? list : blobs.concat(list);
+                drawPhotos();
             }).catch(function () { show("One of those photos couldn't be read. Please try a JPEG or PNG.", true); });
         });
 
@@ -922,6 +976,15 @@
                 sf.scrollIntoView({ behavior: "smooth", block: "center" });
                 show("Please tick at least one thing your company provides in-house, or list it under Other.", true); return;
             }
+            if (current() === "performer" && blobs.length < MIN_PERF_PHOTOS) {
+                fileInput.closest(".form-field").scrollIntoView({ behavior: "smooth", block: "center" });
+                show("Please add at least " + MIN_PERF_PHOTOS + " photos of your act. We use them to create your profile.", true); return;
+            }
+            if (current() === "crew" && !blobs.length) { show("Please add a photo of yourself.", true); return; }
+            if (current() === "performer" && vids.some(function (f) { return f.size > MAX_VIDEO; })) {
+                vidInput.closest(".form-field").scrollIntoView({ behavior: "smooth", block: "center" });
+                show("One of your videos is over 50 MB. Please remove it and paste a Google Drive or WeTransfer link instead.", true); return;
+            }
             submitBtn.disabled = true;
             submitBtn.textContent = "Sending...";
             statusEl.classList.remove("show", "error");
@@ -937,7 +1000,17 @@
                             .then(function (r) { if (r.error) throw r.error; paths.push(path); });
                     });
                 });
-                var t = current(), cvPath = null;
+                var t = current(), cvPath = null, vidPaths = [], vidFailed = 0;
+                if (t === "performer") vids.forEach(function (f, i) {
+                    chain = chain.then(function () {
+                        submitBtn.textContent = "Uploading video " + (i + 1) + " of " + vids.length + "...";
+                        var ext = ((f.name.match(/\.(mp4|mov|m4v|webm)$/i) || [, "mp4"])[1]).toLowerCase();
+                        var type = f.type || (ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : "video/mp4");
+                        var path = folder + "/video-" + (i + 1) + "." + ext;
+                        return sb.storage.from("applications").upload(path, f, { contentType: type })
+                            .then(function (r) { if (r.error) vidFailed++; else vidPaths.push(path); }, function () { vidFailed++; });
+                    });
+                });
                 if (t === "crew" && cvInput.files[0]) {
                     var cv = cvInput.files[0], ext = (cv.name.match(/\.(pdf|docx?)$/i) || [, "pdf"])[1].toLowerCase();
                     if (cv.size > 10485760) throw new Error("cv-too-big");
@@ -948,6 +1021,7 @@
                     });
                 }
                 return chain.then(function () {
+                    submitBtn.textContent = "Sending...";
                     var sup = t === "supplier", crew = t === "crew";
                     var row = {
                         applicant_type: t,
@@ -959,22 +1033,35 @@
                         portfolio_link: field("portfolio_link"), website: crew ? null : field("website"), photos: paths, consent: true
                     };
                     if (crew) { row.cv_path = cvPath; row.linkedin = field("linkedin"); row.experience_years = field("experience_years"); row.availability = field("availability"); row.visa_status = field("visa_status"); }
+                    if (vidPaths.length) row.video_files = vidPaths;
+                    if (vidFailed) row.video_links = [row.video_links, "(" + vidFailed + " uploaded video" + (vidFailed > 1 ? "s" : "") + " didn't come through)"].filter(Boolean).join("\n");
                     var wa = field("whatsapp");
                     if (wa && wa.replace(/\D/g, "") !== (row.phone || "").replace(/\D/g, "")) row.whatsapp = wa;
                     return sb.from("applications").insert(row).then(function (r) {
                         // Older database without the WhatsApp column: keep the number in the phone field instead.
-                        if (r.error && row.whatsapp && /whatsapp/i.test(r.error.message || "")) {
-                            row.phone = row.phone + " (WhatsApp: " + row.whatsapp + ")"; delete row.whatsapp;
-                            return sb.from("applications").insert(row);
+                        var retry = false, msg = r.error ? r.error.message || "" : "";
+                        if (r.error && row.whatsapp && /whatsapp/i.test(msg)) {
+                            row.phone = row.phone + " (WhatsApp: " + row.whatsapp + ")"; delete row.whatsapp; retry = true;
                         }
-                        return r;
+                        // Older database without the video_files column: list the uploads in the video links instead.
+                        if (r.error && row.video_files && /video_files/i.test(msg)) {
+                            row.video_links = [row.video_links].concat(row.video_files.map(function (v) { return "[uploaded] " + v; })).filter(Boolean).join("\n");
+                            delete row.video_files; retry = true;
+                        }
+                        return retry ? sb.from("applications").insert(row).then(function (r2) {
+                            if (r2.error && row.whatsapp && /whatsapp/i.test(r2.error.message || "")) {
+                                row.phone = row.phone + " (WhatsApp: " + row.whatsapp + ")"; delete row.whatsapp;
+                                return sb.from("applications").insert(row);
+                            }
+                            return r2;
+                        }) : r;
                     });
                 }).then(function (r) { if (r.error) throw r.error; });
             })
             .then(function () {
                 show("Thank you! Your details have been sent to our team. We'll be in touch if there's a fit.");
                 var keep = current();
-                form.reset(); previews.innerHTML = ""; blobs = [];
+                form.reset(); blobs = []; vids = []; drawPhotos(); drawVids();
                 Array.prototype.forEach.call(form.querySelectorAll(".svc-count"), function (c) { c.textContent = ""; });
                 form.querySelector('input[value="' + keep + '"]').checked = true; setType(keep);
             })

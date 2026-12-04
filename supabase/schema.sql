@@ -406,3 +406,14 @@ alter table public.applications add column if not exists whatsapp text check (le
 alter table public.artist_private add column if not exists whatsapp text check (length(whatsapp) <= 40);
 alter table public.crew add column if not exists whatsapp text check (length(whatsapp) <= 40);
 alter table public.suppliers add column if not exists whatsapp text check (length(whatsapp) <= 40);
+
+-- Performer video uploads with applications.
+alter table public.applications add column if not exists video_files jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(video_files) = 'array' and jsonb_array_length(video_files) <= 3);
+update storage.buckets
+   set file_size_limit = 52428800,
+       allowed_mime_types = array['image/jpeg', 'application/pdf', 'application/msword',
+         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+         'video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v']
+ where id = 'applications';
+notify pgrst, 'reload schema';

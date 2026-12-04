@@ -309,3 +309,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .enq-make .toolbar { flex-wrap: wrap; align-items: center; } .enq-make select { max-width: 260px; }
 
 .crew-skills{margin-top:.25rem;max-width:34ch;line-height:1.45}
+
+.app-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem;margin-top:.8rem}
+.app-vid video{width:100%;aspect-ratio:9/12;object-fit:contain;background:#000;display:block}
+.app-vid-bar{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.45rem;font-size:.85rem}
