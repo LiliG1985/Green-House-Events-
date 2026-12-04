@@ -802,7 +802,15 @@
   }
   function crewWelcomeText(p) {
     var first = String(p.full_name || "").trim().split(/\s+/)[0] || "there";
-    return "Hi " + first + ", welcome to Greenhouse Events! You've been added to our freelance " + (p.kind === "staff" ? "team" : "crew and talent roster") + " and we look forward to working with you on upcoming events.\n\nGreenhouse Events Dubai\ngreenhouseeventsuae.com";
+    // Performers (dancers, circus, walkabout, fire, music...) get a performer message; event crew get the crew one.
+    var perfSkills = [].concat.apply([], CREW_SKILLS.slice(2).map(function (g) { return g[1]; })).map(function (k) { return k.toLowerCase(); });
+    var mine = splitSkills(p.skills).map(function (k) { return k.toLowerCase(); }).concat(String(p.role || "").toLowerCase());
+    var performer = /performer|dancer|circus|acrobat|aerial|stilt|juggl|contortion|walkabout|singer|musician|dj\b/i.test(p.role || "") ||
+      mine.some(function (k) { return perfSkills.indexOf(k) >= 0; });
+    var body = p.kind === "staff" ? "You've been added to our team and we look forward to working with you on upcoming events."
+      : performer ? "You've been added to our roster of freelance performers and we look forward to working with you on upcoming shows and events."
+      : "You've been added to our freelance event crew roster and we look forward to working with you on upcoming events.";
+    return "Hi " + first + ", welcome to Greenhouse Events! " + body + "\n\nGreenhouse Events Dubai\ngreenhouseeventsuae.com";
   }
   function welcomeText(x) {
     var first = String(x.full_name || "").trim().split(/\s+/)[0] || "there";
