@@ -36,7 +36,7 @@
     "#slPanel .sl-item img{width:44px;height:44px;object-fit:cover}#slPanel .sl-item span{flex:1;font-weight:500}#slPanel .sl-item button{background:none;border:0;color:#8a6d1f;cursor:pointer;font-size:1.2rem}" +
     "#slPanel label{display:block;font-size:.72rem;letter-spacing:1px;text-transform:uppercase;color:#7A5A16;margin:.75rem 0 .25rem}" +
     "#slPanel input,#slPanel select,#slPanel textarea{width:100%;box-sizing:border-box;border:1px solid rgba(11,42,30,.25);background:#fff;padding:.7rem .75rem;font:400 .95rem 'DM Sans',sans-serif;color:#0b2a1e}" +
-    "#slPanel .sl-row{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem}#slPanel .sl-actions{display:grid;gap:.6rem;margin-top:1.3rem}" +
+    "#slPanel .sl-row{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem}#slPanel .sl-privacy{font-size:.72rem;opacity:.65;margin:.7rem 0 0}.sl-privacy a{color:inherit;text-decoration:underline}.sl-actions{display:grid;gap:.6rem;margin-top:1.3rem}" +
     "#slPanel .sl-send{background:linear-gradient(135deg,#8B6914,#C9A84C 25%,#F5E9B8 50%,#C9A84C 75%,#8B6914);color:#0b1a18;border:0;padding:1rem;font:700 .8rem 'DM Sans',sans-serif;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer}" +
     "#slPanel .sl-wa{background:#0b2a1e;color:#E8CC7A;border:0;padding:.9rem;font:700 .75rem 'DM Sans',sans-serif;letter-spacing:1.3px;text-transform:uppercase;cursor:pointer}" +
     "#slPanel .sl-msg{margin-top:.8rem;font-size:.92rem}#slPanel .sl-msg.err{color:#a3271b}#slPanel .sl-hp{position:absolute;left:-9999px}" +
@@ -115,6 +115,7 @@
       '<div><label for="slGuests">Guests</label><input id="slGuests" name="guests" inputmode="numeric" value="' + v("guests") + '"></div></div>' +
       '<label for="slMsg">Anything else?</label><textarea id="slMsg" name="message" rows="3" placeholder="Timings, theme, budget range…">' + v("message") + "</textarea>" +
       '<div class="sl-actions"><button type="submit" class="sl-send">Send enquiry</button><button type="button" class="sl-wa">Send on WhatsApp instead</button></div>' +
+      '<p class="sl-privacy">We use your details only to reply and plan your event. <a href="' + (/\/(ar|ru|fr|de|hi|zh)\//.test(location.pathname) ? "../" : "") + 'privacy-policy.html" target="_blank">Privacy Policy</a></p>' +
       '<p class="sl-msg" id="slMsgOut" role="status"></p></form></div>';
   }
   function openPanel() { drawPanel(); panel.hidden = false; document.body.style.overflow = "hidden"; var f = panel.querySelector("#slName"); if (f && !f.value) setTimeout(function () { f.focus(); }, 50); }

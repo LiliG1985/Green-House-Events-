@@ -63,7 +63,7 @@
   // Carry an artist shortlist from the roster onto every other page.
   try {
     if (!window.GHShortlist && !document.querySelector('script[src*="shortlist.js"]') && JSON.parse(localStorage.getItem("gh_shortlist_v1") || "[]").length) {
-      var s = document.createElement("script"); s.src = "/js/shortlist.js?v=1"; s.defer = true; document.body.appendChild(s);
+      var s = document.createElement("script"); s.src = "/js/shortlist.js?v=2"; s.defer = true; document.body.appendChild(s);
     }
   } catch (e) {}
 })();
