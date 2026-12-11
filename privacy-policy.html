@@ -457,19 +457,68 @@
         .mobile-menu .lang-switch select { font-size: 1rem; padding: 0.55rem 2rem 0.55rem 0.9rem; }
         @media (max-width: 900px) { .nav-actions .lang-switch { display: none; } }
         /* /ls */
-        .pp-hero { background: var(--bg-deep, #04100c); padding: 9rem 6vw 3.5rem; text-align: center; }
-        .pp-hero h1 { font-family: var(--xmas-display, serif); color: #fff; font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 500; margin: 0.6rem 0; }
-        .pp-hero p { color: var(--gold-solid); letter-spacing: 2px; font-size: 0.75rem; text-transform: uppercase; }
-        .pp { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 4rem 6vw 5rem; color: #2f2a22; font-size: 1rem; line-height: 1.8; }
-        .pp h2 { font-family: var(--xmas-display, serif); color: var(--xmas-green-deep, #0b2a1e); font-size: 1.7rem; font-weight: 600; margin: 2.6rem 0 0.8rem; }
-        .pp h3 { font-size: 1.02rem; font-weight: 600; color: #0b2a1e; margin: 1.4rem 0 0.4rem; }
-        .pp p, .pp li { opacity: 0.92; }
-        .pp ul { padding-left: 1.2rem; margin: 0.4rem 0 1rem; }
-        .pp li { margin: 0.3rem 0; }
-        .pp a { color: var(--gold-deep, #8a6a1f); }
-        .pp .pp-box { border-left: 2px solid var(--gold-solid, #c9a84c); background: rgba(201,168,76,0.08); padding: 1rem 1.3rem; margin: 1.4rem 0; }
-        .pp .pp-toc { columns: 2; column-gap: 2rem; font-size: 0.92rem; }
-        @media (max-width: 640px) { .pp .pp-toc { columns: 1; } }
+        .pp-hero { position: relative; min-height: 62vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 9rem 6vw 5rem; overflow: hidden;
+            background: linear-gradient(180deg, rgba(4,16,12,0.55) 0%, rgba(4,16,12,0.7) 60%, rgba(4,16,12,1) 100%), url('about-banner.jpg') center/cover no-repeat; }
+        .pp-eyebrow { font-family: var(--display); font-size: 0.72rem; letter-spacing: 4px; text-transform: uppercase; color: var(--gold-solid); }
+        .pp-hero h1 { font-family: var(--serif); font-weight: 500; color: #fff; font-size: clamp(3rem, 7vw, 5.2rem); line-height: 1.05; margin: 1rem 0 1.2rem; }
+        .pp-hero h1 em { font-style: italic; background: var(--gold-metallic); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .pp-hero .pp-lead { color: rgba(255,255,255,0.82); max-width: 620px; font-size: 1.08rem; line-height: 1.75; }
+        .pp-updated { margin-top: 2rem; display: inline-flex; gap: 0.6rem; align-items: center; border: 1px solid var(--border); padding: 0.55rem 1.1rem; color: rgba(255,255,255,0.75); font-size: 0.78rem; letter-spacing: 1.5px; text-transform: uppercase; }
+        .pp-updated::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-solid); }
+
+        .pp-glance { background: var(--bg-deep); padding: 0 6vw 4.5rem; }
+        .pp-glance-grid { max-width: 1150px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+        .pp-glance-card { background: linear-gradient(180deg, #0a1f18, #06140f); padding: 2rem 1.6rem; }
+        .pp-glance-card svg { width: 30px; height: 30px; stroke: var(--gold-solid); fill: none; stroke-width: 1.3; margin-bottom: 1.1rem; }
+        .pp-glance-card h3 { font-family: var(--serif); color: #fff; font-size: 1.35rem; font-weight: 500; margin-bottom: 0.45rem; }
+        .pp-glance-card p { color: rgba(255,255,255,0.68); font-size: 0.9rem; line-height: 1.6; }
+
+        .pp-body { background-color: var(--xmas-cream); }
+        .pp-wrap { position: relative; z-index: 1; max-width: 1150px; margin: 0 auto; padding: 5rem 6vw 5.5rem; display: grid; grid-template-columns: 240px 1fr; gap: 4.5rem; }
+        .pp-toc { position: sticky; top: 110px; align-self: start; }
+        .pp-toc span { display: block; font-family: var(--display); font-size: 0.68rem; letter-spacing: 3px; color: var(--gold-deep); text-transform: uppercase; margin-bottom: 1rem; }
+        .pp-toc a { display: flex; gap: 0.8rem; padding: 0.42rem 0 0.42rem 0.9rem; border-left: 1px solid rgba(122,90,22,0.25); color: #4a4034; font-size: 0.88rem; text-decoration: none; transition: color .2s, border-color .2s; }
+        .pp-toc a b { font-family: var(--display); font-weight: 400; font-size: 0.7rem; color: var(--gold-solid); padding-top: 2px; }
+        .pp-toc a:hover, .pp-toc a.on { color: var(--xmas-green-deep); border-left-color: var(--gold-solid); }
+        .pp-toc a.on { border-left-width: 2px; padding-left: calc(0.9rem - 1px); font-weight: 500; }
+
+        .pp { color: #2f2a22; font-size: 1.02rem; line-height: 1.85; min-width: 0; }
+        .pp-intro { font-family: var(--serif); font-size: 1.45rem; line-height: 1.6; color: var(--xmas-green-deep); margin-bottom: 1rem; }
+        .pp section { padding: 2.8rem 0 0.6rem; border-top: 1px solid rgba(122,90,22,0.16); margin-top: 2.4rem; scroll-margin-top: 100px; }
+        .pp section:first-of-type { border-top: 0; margin-top: 1rem; }
+        .pp .pp-num { font-family: var(--display); color: var(--gold-solid); font-size: 0.78rem; letter-spacing: 3px; }
+        .pp h2 { font-family: var(--serif); color: var(--xmas-green-deep); font-size: clamp(1.9rem, 3vw, 2.4rem); font-weight: 600; margin: 0.3rem 0 1rem; line-height: 1.15; }
+        .pp h3 { font-family: var(--display); font-size: 0.78rem; letter-spacing: 2px; text-transform: uppercase; font-weight: 400; color: var(--gold-deep); margin: 1.8rem 0 0.4rem; }
+        .pp p { margin: 0 0 1rem; opacity: 0.92; }
+        .pp ul { list-style: none; padding: 0; margin: 0.6rem 0 1.2rem; }
+        .pp li { position: relative; padding-left: 1.6rem; margin: 0.55rem 0; opacity: 0.92; }
+        .pp li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid var(--gold-solid); }
+        .pp strong { color: #1d1a14; font-weight: 600; }
+        .pp a { color: var(--gold-deep); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(122,90,22,0.4); }
+        .pp .pp-box { position: relative; background: #fff; border: 1px solid rgba(201,168,76,0.45); padding: 1.4rem 1.6rem 1.4rem 4rem; margin: 1.6rem 0; font-family: var(--serif); font-size: 1.2rem; line-height: 1.55; color: var(--xmas-green-deep); box-shadow: 0 10px 30px -18px rgba(6,40,28,0.35); }
+        .pp .pp-box::before { content: ""; position: absolute; left: 1.4rem; top: 1.5rem; width: 22px; height: 22px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C9A84C' stroke-width='1.5'%3E%3Cpath d='M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
+        .pp-cta { background: radial-gradient(ellipse 80% 100% at 50% 0%, rgba(201,168,76,0.16), transparent 65%), linear-gradient(180deg, var(--xmas-green-deep), var(--bg-deep)); padding: 4.5rem 8vw; text-align: center; border-top: 1px solid var(--border); }
+        .pp-cta h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2.2rem, 5vw, 3rem); color: #fff; margin: 0.8rem 0 1rem; }
+        .pp-cta p { color: rgba(255,255,255,0.8); max-width: 540px; margin: 0 auto 2rem; }
+        .pp-cta-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+        .pp-btn { display: inline-block; padding: 1rem 2rem; font-family: var(--display); font-size: 0.75rem; letter-spacing: 2.5px; text-transform: uppercase; text-decoration: none; }
+        .pp-btn.gold { background: var(--gold-metallic); color: #04100c; }
+        .pp-btn.line { border: 1px solid var(--gold-solid); color: var(--gold-solid); }
+        @media (max-width: 960px) {
+            .pp-glance-grid { grid-template-columns: repeat(2, 1fr); }
+            .pp-wrap { grid-template-columns: 1fr; gap: 0; padding-top: 3rem; }
+            .pp-toc { position: static; columns: 2; column-gap: 1.5rem; margin-bottom: 1rem; }
+            .pp-toc span { column-span: all; }
+        }
+        @media (max-width: 560px) {
+            .pp-hero { min-height: 0; padding: 8rem 7vw 3.5rem; }
+            .pp-glance-card { padding: 1.3rem 1rem; }
+            .pp-glance-card svg { width: 24px; height: 24px; margin-bottom: 0.7rem; }
+            .pp-glance-card h3 { font-size: 1.1rem; }
+            .pp-glance-card p { font-size: 0.8rem; }
+            .pp-toc { columns: 1; }
+            .pp-intro { font-size: 1.25rem; }
+        }
     </style>
 </head>
 <body>
@@ -527,20 +576,23 @@
 </nav>
 
 <header class="pp-hero">
-    <p>Last updated: 9 December 2026</p>
-    <h1>Privacy Policy</h1>
+    <span class="pp-eyebrow">Your Data, Looked After</span>
+    <h1>Privacy <em>Policy</em></h1>
+    <p class="pp-lead">How Greenhouse Events looks after the personal information of our clients, artists, crew, suppliers and website visitors, in plain English.</p>
+    <span class="pp-updated">Last updated 9 December 2026</span>
 </header>
-<div class="candy-bar"></div>
-<div class="greenery-wrap">
-<article class="pp">
-    <p>We respect your privacy. This page explains, in plain English, how Greenhouse Events looks after the personal information of our clients, artists, crew, suppliers and website visitors.</p>
-    <ol class="pp-toc"><li><a href="#who">Who we are</a></li><li><a href="#collect">What we collect</a></li><li><a href="#use">How we use it</a></li><li><a href="#public">What we show publicly about artists</a></li><li><a href="#share">Who we share it with</a></li><li><a href="#transfer">Storage outside the UAE</a></li><li><a href="#keep">How long we keep it</a></li><li><a href="#secure">Keeping it safe</a></li><li><a href="#rights">Your rights</a></li><li><a href="#children">Children</a></li><li><a href="#links">Other websites</a></li><li><a href="#changes">Changes to this policy</a></li></ol>
-    <section id="who"><h2>1. Who we are</h2>
+<section class="pp-glance" aria-label="At a glance"><div class="pp-glance-grid"><div class="pp-glance-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><h3>Never sold</h3><p>We never sell your personal data or use it for advertising.</p></div><div class="pp-glance-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/></svg><h3>First names only</h3><p>Artist profiles show a first or stage name, never contact details or rates.</p></div><div class="pp-glance-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="1"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><h3>No tracking</h3><p>No advertising or analytics cookies, and no tracking across other sites.</p></div><div class="pp-glance-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><h3>Just ask</h3><p>See, correct or delete your data at any time. We reply within 30 days.</p></div></div></section>
+<div class="pp-body">
+<div class="pp-wrap">
+    <aside class="pp-toc" aria-label="Contents"><span>Contents</span><a href="#who"><b>01</b>Who we are</a><a href="#collect"><b>02</b>What we collect</a><a href="#use"><b>03</b>How we use it</a><a href="#public"><b>04</b>What we show publicly about artists</a><a href="#share"><b>05</b>Who we share it with</a><a href="#transfer"><b>06</b>Storage outside the UAE</a><a href="#keep"><b>07</b>How long we keep it</a><a href="#secure"><b>08</b>Keeping it safe</a><a href="#rights"><b>09</b>Your rights</a><a href="#children"><b>10</b>Children</a><a href="#links"><b>11</b>Other websites</a><a href="#changes"><b>12</b>Changes to this policy</a></aside>
+    <article class="pp">
+    <p class="pp-intro">We respect your privacy. Here is exactly what we collect, why we need it, who sees it and how you stay in control.</p>
+    <section id="who"><span class="pp-num">01</span><h2>Who we are</h2>
 <p>This website is run by <strong>Greenhouse Solution FZE LLC</strong>, trading as <strong>Greenhouse Events</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;), a company licensed in the United Arab Emirates. We plan events and provide entertainment, staffing, d&eacute;cor and production across the UAE.</p>
 <p>We are responsible for the personal data described in this policy. If you have any question about it, contact us at <a href="mailto:info@greenhouseeventsuae.com">info@greenhouseeventsuae.com</a> or on <a href="https://wa.me/971552537712">+971 55 253 7712</a>.</p>
 <p>This policy explains what personal data we collect through this website and when we work with you, why we use it, who we share it with, how long we keep it and the choices you have. We handle personal data in line with the UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data and other applicable laws.</p>
     </section>
-    <section id="collect"><h2>2. What we collect</h2>
+    <section id="collect"><span class="pp-num">02</span><h2>What we collect</h2>
 <h3>When you enquire or book</h3>
 <p>Your name, phone number, email address, company, event date, event type, venue, guest numbers, the artists or services you are interested in and anything else you write in your message. If you use the heart button to shortlist artists, the list is saved only in your own browser until you send it to us.</p>
 <h3>When you apply to join our roster</h3>
@@ -550,7 +602,7 @@
 <h3>When you browse the website</h3>
 <p>Our hosting provider automatically records basic technical data, such as your IP address, browser type and the pages requested, to deliver the site and keep it secure. We do not use advertising or analytics cookies, and we do not track you across other websites.</p>
     </section>
-    <section id="use"><h2>3. How we use it</h2>
+    <section id="use"><span class="pp-num">03</span><h2>How we use it</h2>
 <ul>
 <li><strong>To reply to enquiries and prepare proposals</strong>, including suggesting suitable artists and services.</li>
 <li><strong>To plan and deliver your event</strong>, including briefing the artists, crew and suppliers involved.</li>
@@ -562,12 +614,12 @@
 <p>We rely on your consent (for example, when you tick the box on our application form), on what is needed to take steps towards or perform a contract with you, on our legitimate business interests in running and promoting our services, and on our legal obligations. Where we rely on consent, you can withdraw it at any time.</p>
 <p>We do not sell your personal data, and we do not use it for automated decision-making.</p>
     </section>
-    <section id="public"><h2>4. What we show publicly about artists</h2>
+    <section id="public"><span class="pp-num">04</span><h2>What we show publicly about artists</h2>
 <p>If we add you to our roster, we may show a profile on our website and include you in proposals to clients. This uses your <strong>first name or stage name</strong>, your act description and biography, the photos you supplied or approved, and any video or music links you agreed to share.</p>
 <div class="pp-box">We never publish an artist&rsquo;s full legal name, phone number, email, address, rates, visa details or private notes. Clients contact us, not artists directly.</div>
 <p>You can ask us at any time to change or remove your profile, photos or videos.</p>
     </section>
-    <section id="share"><h2>5. Who we share it with</h2>
+    <section id="share"><span class="pp-num">05</span><h2>Who we share it with</h2>
 <ul>
 <li><strong>Clients</strong> receive artist profiles and proposals as described above.</li>
 <li><strong>Artists, crew and suppliers</strong> booked for an event receive the event details they need to do their job, such as the venue, timings and an on-site contact.</li>
@@ -576,10 +628,10 @@
 <li><strong>Authorities or advisers</strong> where the law requires it, or to protect our rights, for example our accountants, auditors or lawyers.</li>
 </ul>
     </section>
-    <section id="transfer"><h2>6. Storage outside the UAE</h2>
+    <section id="transfer"><span class="pp-num">06</span><h2>Storage outside the UAE</h2>
 <p>Some of our service providers store data on servers outside the UAE, for example in the European Union or the United States. When this happens we use reputable providers that protect data with encryption and access controls, and we only share what is needed for the purpose described in this policy.</p>
     </section>
-    <section id="keep"><h2>7. How long we keep it</h2>
+    <section id="keep"><span class="pp-num">07</span><h2>How long we keep it</h2>
 <ul>
 <li><strong>Enquiries</strong> that do not lead to a booking: up to 2 years, so we can follow up and see past requests.</li>
 <li><strong>Bookings, contracts and invoices</strong>: for as long as UAE tax and commercial record-keeping laws require.</li>
@@ -588,10 +640,10 @@
 </ul>
 <p>When we no longer need your data we delete it or make it anonymous.</p>
     </section>
-    <section id="secure"><h2>8. Keeping it safe</h2>
+    <section id="secure"><span class="pp-num">08</span><h2>Keeping it safe</h2>
 <p>Our booking and roster records are kept in a password-protected system that only our team can access. Photos, videos and documents sent with applications are stored privately and are not visible to the public. The website uses encrypted (HTTPS) connections. No system is completely secure, but we take reasonable steps to protect your data and limit who can see it.</p>
     </section>
-    <section id="rights"><h2>9. Your rights</h2>
+    <section id="rights"><span class="pp-num">09</span><h2>Your rights</h2>
 <p>You can ask us to:</p>
 <ul>
 <li>tell you what personal data we hold about you and give you a copy of it;</li>
@@ -603,17 +655,39 @@
 <p>To make a request, email <a href="mailto:info@greenhouseeventsuae.com">info@greenhouseeventsuae.com</a> or message us on <a href="https://wa.me/971552537712">WhatsApp</a>. We may need to confirm your identity first, and we will reply within 30 days. Some data must be kept for legal reasons, such as invoices, and we will tell you if that applies.</p>
 <p>If you are not happy with how we have handled your data, please contact us first so we can put it right. You can also raise a complaint with the UAE data protection authority.</p>
     </section>
-    <section id="children"><h2>10. Children</h2>
+    <section id="children"><span class="pp-num">10</span><h2>Children</h2>
 <p>Our services and this website are aimed at adults. Children&rsquo;s parties and family events are booked by parents, guardians or organisers. If you are under 18 and would like to join our roster, a parent or guardian must apply on your behalf.</p>
     </section>
-    <section id="links"><h2>11. Other websites</h2>
+    <section id="links"><span class="pp-num">11</span><h2>Other websites</h2>
 <p>Our website links to other sites, such as Instagram, YouTube and WhatsApp. We are not responsible for how those sites handle your data, so please read their privacy policies.</p>
     </section>
-    <section id="changes"><h2>12. Changes to this policy</h2>
+    <section id="changes"><span class="pp-num">12</span><h2>Changes to this policy</h2>
 <p>We may update this policy from time to time. The latest version will always be on this page, with the date it was last updated.</p>
     </section>
-</article>
-</div><!-- /greenery-wrap -->
+    </article>
+</div>
+</div>
+
+<section class="pp-cta">
+    <span class="pp-eyebrow">Questions About Your Data?</span>
+    <h2>We&rsquo;re Happy To Help</h2>
+    <p>Ask for a copy of your data, update your details or have your profile removed. Just get in touch.</p>
+    <div class="pp-cta-btns"><a class="pp-btn gold" href="mailto:info@greenhouseeventsuae.com?subject=Privacy%20request">Email Us</a><a class="pp-btn line" href="https://wa.me/971552537712">WhatsApp Us</a></div>
+</section>
+<script>
+(function () {
+  var links = document.querySelectorAll(".pp-toc a"), map = {};
+  links.forEach(function (a) { map[a.getAttribute("href").slice(1)] = a; });
+  var secs = Array.prototype.slice.call(document.querySelectorAll(".pp section[id]")), t;
+  function mark() {
+    var cur = secs[0], line = window.innerHeight * 0.35;
+    secs.forEach(function (s) { if (s.getBoundingClientRect().top < line) cur = s; });
+    links.forEach(function (a) { a.classList.toggle("on", a === map[cur.id]); });
+  }
+  window.addEventListener("scroll", function () { cancelAnimationFrame(t); t = requestAnimationFrame(mark); }, { passive: true });
+  mark();
+})();
+</script>
 
 <footer style="background: #000; padding: 5rem 8vw 3rem 8vw; text-align: center;">
     <p class="metallic-gold" style="font-family: var(--display); font-size: 1.1rem; letter-spacing: 5px; font-weight: 700; margin-bottom: 0.5rem;">GREENHOUSE EVENTS DUBAI</p>
