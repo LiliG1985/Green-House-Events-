@@ -1898,7 +1898,8 @@
       var r = rows[k] || [["Solo", "Duo", "Trio"][k], ""], miss = r[1] && !r[0];
       h += '<div class="price-row"><input type="text" maxlength="30" data-pl placeholder="What for? e.g. ' + ["Solo", "Duo", "Trio"][k] + '" value="' + esc(r[0]) + '" aria-label="What price ' + (k + 1) + ' is for"' + (miss ? ' class="need" title="Add what this price is for"' : "") + ">" +
         '<input type="text" maxlength="40" data-pa placeholder="' + (k ? "AED (optional)" : "e.g. AED 4,500 + VAT") + '" value="' + esc(r[1]) + '" aria-label="Price ' + (k + 1) + '">' +
-        (costs ? '<input type="text" inputmode="decimal" class="pc" data-pc="' + k + '" placeholder="Cost" value="' + esc(costs[k] != null ? fmtNum(costs[k]) : "") + '" aria-label="Our cost for price ' + (k + 1) + ' (private)" title="Your supplier cost. Never shown to the client.">' : "") + "</div>";
+        (costs ? '<input type="text" inputmode="decimal" class="pc" data-pc="' + k + '" placeholder="Cost" value="' + esc(costs[k] != null ? fmtNum(costs[k]) : "") + '" aria-label="Our cost for price ' + (k + 1) + ' (private)" title="Your supplier cost. Never shown to the client.">' +
+          '<label class="pm" title="Markup: type a % and the price is worked out from your cost"><input type="text" inputmode="decimal" data-pm="' + k + '" placeholder="' + esc(defMarkup() != null ? fmtNum(defMarkup()) : "") + '" value="' + esc(markupOf(costs[k], r[1])) + '" aria-label="Markup % for price ' + (k + 1) + '"><span>%</span></label>' : "") + "</div>";
     }
     return h + '<textarea data-pn maxlength="200" rows="2" placeholder="Note, e.g. 3 x 45 min sets, 7pm to 11pm" aria-label="Price note">' + esc(pr.note) + "</textarea></div>";
   }
@@ -1910,6 +1911,13 @@
     if (v == null || v === "") return null;
     var m = String(v).replace(/,/g, "").match(/-?\d+(\.\d+)?/);
     return m ? parseFloat(m[0]) : null;
+  }
+  function defMarkup() { try { var v = localStorage.getItem("gh_default_markup"); return v === null || v === "" ? null : +v; } catch (e) { return null; } }
+  function markupOf(cost, priceText) { var c = cost == null ? null : +cost, pr = toNum(priceText); return c && pr != null ? fmtNum(Math.round((pr / c - 1) * 1000) / 10) : ""; }
+  function priceWithAmount(old, n) {
+    var txt = "AED " + Math.round(n).toLocaleString("en-US");
+    if (old && /\d/.test(old)) return old.replace(/(AED\s*)?\d[\d,]*(\.\d+)?/i, txt);
+    return txt;
   }
   function fmtNum(n) { return n == null || isNaN(n) ? "" : (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
   function aed(n) { return n == null || isNaN(n) ? "&ndash;" : "AED " + fmtNum(n); }
@@ -2139,8 +2147,8 @@
         var rows = budgetRows(items, recs), t = budgetTotals(rows);
         box.innerHTML = '<div class="budget-head"><div><h2>Budget sheet <span class="lock">Private</span></h2>' +
           '<p class="note">Builds itself from your slides and prices. Costs, profit and this sheet are only on your dashboard: never on the client link or PDF. Tick the lines the client is booking; other price options stay unticked.</p></div>' +
-          '<div class="toolbar"><button type="button" class="btn small" id="bAdd">+ Add line</button><button type="button" class="btn small primary" id="bCsv">Download for Excel</button></div></div>' +
-          '<div class="budget-scroll"><table class="budget"><thead><tr><th title="Include in totals">&#10003;</th><th>Item</th><th>Description</th><th>Times</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Unit price</th><th class="n">Total cost</th><th class="n">Total price</th><th class="n">Profit</th><th>Supplier</th><th></th></tr></thead><tbody>' +
+          '<div class="toolbar"><label class="def-mk" title="Used when you type a cost and leave the price empty">Default markup <input type="text" inputmode="decimal" id="bMk" value="' + esc(defMarkup() != null ? fmtNum(defMarkup()) : "") + '" placeholder="e.g. 30"> %</label><button type="button" class="btn small" id="bAdd">+ Add line</button><button type="button" class="btn small primary" id="bCsv">Download for Excel</button></div></div>' +
+          '<div class="budget-scroll"><table class="budget"><thead><tr><th title="Include in totals">&#10003;</th><th>Item</th><th>Description</th><th>Times</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Markup</th><th class="n">Unit price</th><th class="n">Total cost</th><th class="n">Total price</th><th class="n">Profit</th><th>Supplier</th><th></th></tr></thead><tbody>' +
           rows.map(function (r, i) {
             var n = r.qty == null ? 1 : r.qty, tc = r.cost != null ? r.cost * n : null, tp = r.price != null ? r.price * n : null, pf = tc != null && tp != null ? tp - tc : null;
             return '<tr data-b="' + i + '" class="' + (r.included ? "" : "off") + (r.extra ? " extra" : "") + '">' +
@@ -2150,6 +2158,7 @@
               '<td><input type="text" data-f="times" value="' + esc(r.times) + '" maxlength="200" placeholder="7pm&ndash;11pm"></td>' +
               '<td class="n"><input type="text" inputmode="decimal" data-f="qty" value="' + esc(fmtNum(n)) + '"></td>' +
               '<td class="n"><input type="text" inputmode="decimal" data-f="unit_cost" class="cost' + (r.cost == null && r.price != null && r.included ? " need" : "") + '" value="' + esc(fmtNum(r.cost)) + '" placeholder="Cost"></td>' +
+              '<td class="n mk">' + (r.cost && r.price != null ? fmtNum(Math.round((r.price / r.cost - 1) * 1000) / 10) + "%" : "&ndash;") + "</td>" +
               '<td class="n"><input type="text" inputmode="decimal" data-f="unit_price" value="' + esc(fmtNum(r.price)) + '" placeholder="Price"' + (r.priceFromSlide && r.price != null ? ' title="From the slide price. Type to override for this sheet only."' : "") + "></td>" +
               '<td class="n">' + aed(tc) + '</td><td class="n">' + aed(tp) + '</td><td class="n' + (pf != null && pf < 0 ? " neg" : "") + '">' + aed(pf) + "</td>" +
               '<td><input type="text" data-f="supplier" value="' + esc(r.supplier) + '" maxlength="200" placeholder="Who supplies it"></td>' +
@@ -2177,6 +2186,13 @@
           if (!confirm("Remove \"" + (r.item || "this line") + "\" from the budget?")) return;
           sb.from("proposal_budget").delete().eq("id", r.rec.id).then(must).then(function () { recs = recs.filter(function (x) { return x !== r.rec; }); drawBudget(); }).catch(fail);
         });
+        $("#bMk").addEventListener("change", function () {
+          var v = this.value.trim().replace("%", ""), n = v === "" ? null : toNum(v);
+          if (v && n == null) { toast("Please type a number", true); return; }
+          try { if (n == null) localStorage.removeItem("gh_default_markup"); else localStorage.setItem("gh_default_markup", String(n)); } catch (er) {}
+          $all("[data-pm]").forEach(function (i) { i.placeholder = n == null ? "" : fmtNum(n); });
+          toast(n == null ? "Default markup cleared" : "Default markup " + fmtNum(n) + "%");
+        });
         $("#bAdd").addEventListener("click", function () {
           var pos = recs.reduce(function (m, b) { return Math.max(m, b.position || 0); }, 0) + 1;
           sb.from("proposal_budget").insert({ proposal_id: id, item: "", qty: 1, position: pos, included: true }).select("*").single().then(must)
@@ -2196,21 +2212,7 @@
       };
       drawBudget();
 
-      var grid = $("#prSlides");
-      if (grid) grid.addEventListener("change", function (e) {
-        var box = e.target.closest("[data-prices]"); if (!box) return;
-        if (e.target.hasAttribute("data-pc")) {
-          // Our private cost for this price option: saved to the budget sheet only.
-          var sx = items[+box.getAttribute("data-prices")], uiK = +e.target.getAttribute("data-pc"), rowsEls = box.querySelectorAll(".price-row"), opt = 0;
-          if (!rowsEls[uiK].querySelector("[data-pa]").value.trim()) { toast("Add the price first, then its cost", true); e.target.value = ""; return; }
-          for (var q = 0; q < uiK; q++) if (rowsEls[q].querySelector("[data-pa]").value.trim()) opt++;
-          var cv = e.target.value.trim(), cn = toNum(cv);
-          if (cv && cn == null) { toast("Please type a number for the cost", true); return; }
-          var br = budgetRows(items, recs).filter(function (r) { return r.slide && r.slide.id === sx.id && r.opt === opt; })[0];
-          if (!br) { toast("Save the price first, then add its cost", true); return; }
-          saveBudget(br, { unit_cost: cn }).then(function () { toast(cn == null ? "Cost removed" : "Cost saved (private)"); drawBudget(); }).catch(fail);
-          return;
-        }
+      var savePrices = function (box, target) {
         box.querySelectorAll(".price-row").forEach(function (row) { var l = row.querySelector("[data-pl]"); l.classList.toggle("need", !l.value.trim() && !!row.querySelector("[data-pa]").value.trim()); });
         var x = items[+box.getAttribute("data-prices")], rows = [];
         box.querySelectorAll(".price-row").forEach(function (row) {
@@ -2218,10 +2220,52 @@
           if (v) rows.push([l, v]);
         });
         var note = box.querySelector("[data-pn]").value.trim().slice(0, 200);
-        if (!hasPrice) { toast("Run the add-proposal-prices SQL in Supabase first, then try again.", true); return; }
+        if (!hasPrice) { toast("Run the add-proposal-prices SQL in Supabase first, then try again.", true); return Promise.resolve(); }
         var stored = rows.length || note ? JSON.stringify({ p: rows, n: note }) : null;
-        sb.from("proposal_slides").update({ price: stored }).eq("proposal_id", id).eq("slide_id", x.id).then(must)
-          .then(function () { x._price = stored || ""; drawBudget(); toast(e.target.hasAttribute("data-pn") ? (note ? "Note saved" : "Note removed") : rows.length ? rows.length + " price" + (rows.length > 1 ? "s" : "") + " saved" : (e.target.hasAttribute("data-pl") ? "Add a price next to the name" : "Prices removed")); }).catch(fail);
+        var quiet = target && (target.hasAttribute("data-pc") || target.hasAttribute("data-pm"));
+        return sb.from("proposal_slides").update({ price: stored }).eq("proposal_id", id).eq("slide_id", x.id).then(must)
+          .then(function () { x._price = stored || ""; drawBudget(); if (!quiet) toast(target && target.hasAttribute("data-pn") ? (note ? "Note saved" : "Note removed") : rows.length ? rows.length + " price" + (rows.length > 1 ? "s" : "") + " saved" : (target && target.hasAttribute("data-pl") ? "Add a price next to the name" : "Prices removed")); });
+      };
+      var grid = $("#prSlides");
+      if (grid) grid.addEventListener("change", function (e) {
+        var box = e.target.closest("[data-prices]"); if (!box) return;
+        if (e.target.hasAttribute("data-pc") || e.target.hasAttribute("data-pm")) {
+          // Our private cost and markup: the cost goes to the budget sheet only; a markup works out the client price.
+          var sx = items[+box.getAttribute("data-prices")], isPm = e.target.hasAttribute("data-pm"), uiK = +e.target.getAttribute(isPm ? "data-pm" : "data-pc");
+          var rowEl = box.querySelectorAll(".price-row")[uiK], paEl = rowEl.querySelector("[data-pa]"), pcEl = rowEl.querySelector("[data-pc]"), pmEl = rowEl.querySelector("[data-pm]");
+          var cn = toNum(pcEl.value), mv = pmEl.value.trim().replace("%", ""), mn = mv === "" ? null : toNum(mv);
+          if (pcEl.value.trim() && cn == null) { toast("Please type a number for the cost", true); return; }
+          if (mv && mn == null) { toast("Please type a number for the markup", true); return; }
+          if (isPm && mn != null) { try { localStorage.setItem("gh_default_markup", String(mn)); } catch (er) {} }
+          var useMk = mn != null ? mn : (!isPm && !paEl.value.trim() ? defMarkup() : null);
+          var setPrice = cn != null && useMk != null && (isPm || !paEl.value.trim());
+          if (isPm && cn == null) { toast("Add your cost first, then the markup", true); return; }
+          var after = function () {
+            var opt = 0, rowsEls = box.querySelectorAll(".price-row");
+            for (var q = 0; q < uiK; q++) if (rowsEls[q].querySelector("[data-pa]").value.trim()) opt++;
+            var rec = recs.filter(function (b) { return b.slide_id === sx.id && b.opt === opt; })[0];
+            if (isPm && rec && +rec.unit_cost === cn) { toast("Price updated from your markup"); return Promise.resolve(); }
+            var save = rec ? sb.from("proposal_budget").update({ unit_cost: cn }).eq("id", rec.id).select("*").single().then(must).then(function (d) { Object.assign(rec, d); })
+              : sb.from("proposal_budget").upsert({ proposal_id: id, slide_id: sx.id, opt: opt, unit_cost: cn, included: opt === 0 }, { onConflict: "proposal_id,slide_id,opt" }).select("*").single().then(must).then(function (d) { recs.push(d); });
+            return save.then(function () { drawBudget(); toast(cn == null ? "Cost removed" : setPrice ? "Cost saved (private) and price set at " + fmtNum(useMk) + "% markup" : "Cost saved (private)"); });
+          };
+          if (setPrice) {
+            paEl.value = priceWithAmount(paEl.value.trim(), cn * (1 + useMk / 100));
+            if (!rowEl.querySelector("[data-pl]").value.trim()) rowEl.querySelector("[data-pl]").value = ["Solo", "Duo", "Trio"][uiK];
+            pmEl.value = fmtNum(useMk);
+            savePrices(box, paEl).then(after).catch(fail);
+          } else {
+            if (!isPm) pmEl.value = markupOf(cn, paEl.value);
+            after().catch(fail);
+          }
+          return;
+        }
+        savePrices(box, e.target).then(function () {
+          box.querySelectorAll(".price-row").forEach(function (row) {
+            var pm = row.querySelector("[data-pm]"), pc = row.querySelector("[data-pc]");
+            if (pm && pc && document.activeElement !== pm) pm.value = markupOf(toNum(pc.value), row.querySelector("[data-pa]").value);
+          });
+        }).catch(fail);
       });
       var busy = false;
       function moveTo(from, to) {
