@@ -1892,16 +1892,75 @@
     return sb.from("proposals").update({ sent_at: when }).eq("id", id).then(must).then(function () { toast(on ? "Marked as sent" : "Marked as not sent"); return when; });
   }
 
-  function priceFields(stored, i) {
-    var pr = GHPDF.parsePrice(stored), rows = pr.rows, h = '<div class="price-fields" data-prices="' + i + '" title="Only shown in this proposal"><span class="pf-head">Prices</span>';
+  function priceFields(stored, i, costs) {
+    var pr = GHPDF.parsePrice(stored), rows = pr.rows, h = '<div class="price-fields" data-prices="' + i + '" title="Only shown in this proposal"><span class="pf-head">Prices' + (costs ? ' <span class="pf-cost-head">&#128274; Our cost (only you see this)</span>' : "") + "</span>";
     for (var k = 0; k < 3; k++) {
       var r = rows[k] || [["Solo", "Duo", "Trio"][k], ""], miss = r[1] && !r[0];
       h += '<div class="price-row"><input type="text" maxlength="30" data-pl placeholder="What for? e.g. ' + ["Solo", "Duo", "Trio"][k] + '" value="' + esc(r[0]) + '" aria-label="What price ' + (k + 1) + ' is for"' + (miss ? ' class="need" title="Add what this price is for"' : "") + ">" +
-        '<input type="text" maxlength="40" data-pa placeholder="' + (k ? "AED (optional)" : "e.g. AED 4,500 + VAT") + '" value="' + esc(r[1]) + '" aria-label="Price ' + (k + 1) + '"></div>';
+        '<input type="text" maxlength="40" data-pa placeholder="' + (k ? "AED (optional)" : "e.g. AED 4,500 + VAT") + '" value="' + esc(r[1]) + '" aria-label="Price ' + (k + 1) + '">' +
+        (costs ? '<input type="text" inputmode="decimal" class="pc" data-pc="' + k + '" placeholder="Cost" value="' + esc(costs[k] != null ? fmtNum(costs[k]) : "") + '" aria-label="Our cost for price ' + (k + 1) + ' (private)" title="Your supplier cost. Never shown to the client.">' : "") + "</div>";
     }
     return h + '<textarea data-pn maxlength="200" rows="2" placeholder="Note, e.g. 3 x 45 min sets, 7pm to 11pm" aria-label="Price note">' + esc(pr.note) + "</textarea></div>";
   }
   function noPriceCol(e) { return e && /price/.test(e.message || ""); }
+
+  // ---- Private budget sheet: our costs next to the client prices. Kept in proposal_budget,
+  // which only signed-in admins can read; the client link and PDF never touch it.
+  function toNum(v) {
+    if (v == null || v === "") return null;
+    var m = String(v).replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : null;
+  }
+  function fmtNum(n) { return n == null || isNaN(n) ? "" : (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+  function aed(n) { return n == null || isNaN(n) ? "&ndash;" : "AED " + fmtNum(n); }
+  function noBudgetTable(e) { return e && /proposal_budget|relation|schema cache/i.test(e.message || ""); }
+  function budgetRows(items, recs) {
+    var out = [];
+    items.forEach(function (x, si) {
+      var pr = GHPDF.parsePrice(x._price), opts = pr.rows.length ? pr.rows : [["", ""]];
+      opts.forEach(function (r, k) {
+        var rec = recs.filter(function (b) { return b.slide_id === x.id && b.opt === k; })[0] || null;
+        out.push({ rec: rec, slide: x, si: si, opt: k, label: r[0], amount: r[1],
+          item: rec && rec.item != null ? rec.item : x.title + (r[0] ? " \u2013 " + r[0] : ""),
+          description: rec && rec.description || "", times: rec && rec.times != null ? rec.times : (k === 0 ? pr.note : ""),
+          supplier: rec && rec.supplier || "", qty: rec && rec.qty != null ? +rec.qty : 1,
+          cost: rec && rec.unit_cost != null ? +rec.unit_cost : null,
+          price: rec && rec.unit_price != null ? +rec.unit_price : toNum(r[1]), priceFromSlide: !(rec && rec.unit_price != null),
+          included: rec ? rec.included !== false : k === 0 });
+      });
+    });
+    recs.filter(function (b) { return !b.slide_id; }).sort(function (a, b) { return (a.position || 0) - (b.position || 0); }).forEach(function (rec) {
+      out.push({ rec: rec, extra: true, item: rec.item || "", description: rec.description || "", times: rec.times || "", supplier: rec.supplier || "",
+        qty: rec.qty != null ? +rec.qty : 1, cost: rec.unit_cost != null ? +rec.unit_cost : null, price: rec.unit_price != null ? +rec.unit_price : null, included: rec.included !== false });
+    });
+    return out;
+  }
+  function budgetTotals(rows) {
+    var t = { cost: 0, price: 0, missingCost: 0 };
+    rows.forEach(function (r) {
+      if (!r.included) return;
+      var q = r.qty == null ? 1 : r.qty;
+      if (r.price != null) t.price += r.price * q;
+      if (r.cost != null) t.cost += r.cost * q; else if (r.price != null) t.missingCost++;
+    });
+    t.profit = t.price - t.cost; t.margin = t.price ? t.profit / t.price * 100 : null;
+    return t;
+  }
+  function budgetCsv(p, rows) {
+    var q = function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [["INTERNAL BUDGET - includes our costs - do not send to the client"], ["Proposal", p.title], ["Client", p.client || ""], ["Event date", p.event_date || ""], [],
+      ["Included", "Item", "Description", "Times", "Qty", "Unit cost (AED)", "Unit price (AED)", "Total cost (AED)", "Total price (AED)", "Profit (AED)", "Supplier"]];
+    rows.forEach(function (r) {
+      var n = r.qty == null ? 1 : r.qty, tc = r.cost != null ? r.cost * n : "", tp = r.price != null ? r.price * n : "";
+      lines.push([r.included ? "Yes" : "No", r.item, r.description, r.times, n, r.cost != null ? r.cost : "", r.price != null ? r.price : "", tc, tp, tc !== "" && tp !== "" ? tp - tc : "", r.supplier]);
+    });
+    var t = budgetTotals(rows);
+    lines.push([], ["", "Total (included lines, excl. VAT)", "", "", "", "", "", t.cost, t.price, t.profit],
+      ["", "VAT 5% on price", "", "", "", "", "", "", Math.round(t.price * 5) / 100],
+      ["", "Total price incl. VAT", "", "", "", "", "", "", Math.round(t.price * 105) / 100],
+      ["", "Margin", t.margin == null ? "" : t.margin.toFixed(1) + "%"]);
+    return "\ufeff" + lines.map(function (l) { return l.map(q).join(","); }).join("\r\n");
+  }
   var propCompact = false;
   function viewProposal(id, keepY) {
     var hasPrice = true;
@@ -1912,15 +1971,27 @@
     var hasPrice = true, sc = hp ? "id,title,url,path,category,video_url,proposal_id" : "id,title,url,category,video_url";
     Promise.all([
       sb.from("proposals").select("*").eq("id", id).maybeSingle(),
+      sb.from("proposal_budget").select("*").eq("proposal_id", id).then(function (r) { return r; }, function (e) { return { error: e }; }),
       sb.from("proposal_slides").select("slide_id,position,price,slides(" + sc + ")").eq("proposal_id", id).order("position")
         .then(function (r) { if (noPriceCol(r.error)) { hasPrice = false; return sb.from("proposal_slides").select("slide_id,position,slides(" + sc + ")").eq("proposal_id", id).order("position"); } return r; })
         .then(function (r) { return noVideoCol(r.error) ? sb.from("proposal_slides").select("slide_id,position,slides(id,title,url,category)").eq("proposal_id", id).order("position") : r; })
     ]).then(function (res) {
       if (res[0].error) return fail(res[0].error);
+      var bres = res.splice(1, 1)[0], hasBudget = !bres.error, recs = hasBudget ? bres.data || [] : [];
       if (res[1].error) return fail(res[1].error);
       var p = res[0].data;
       if (!p) { app.innerHTML = '<p class="center muted">Proposal not found. <a href="#/proposals">Back</a></p>'; return; }
       var items = res[1].data.filter(function (x) { return x.slides; }).map(function (x) { x.slides._price = x.price || ""; return x.slides; });
+      // Tidy away budget lines for slides that were taken out of the proposal.
+      var inProp = {}; items.forEach(function (x) { inProp[x.id] = true; });
+      var stale = recs.filter(function (b) { return b.slide_id && !inProp[b.slide_id]; });
+      if (stale.length) { sb.from("proposal_budget").delete().in("id", stale.map(function (b) { return b.id; })).then(function () {}); recs = recs.filter(function (b) { return stale.indexOf(b) < 0; }); }
+      var costsFor = function (x) {
+        if (!hasBudget) return null;
+        var c = [null, null, null];
+        recs.forEach(function (b) { if (b.slide_id === x.id && b.opt != null && b.opt < 3) c[b.opt] = b.unit_cost; });
+        return c;
+      };
       var link = location.origin + "/proposal.html?t=" + p.share_token;
       var restoreY = function () { if (keepY != null) window.scrollTo(0, keepY); };
       var isTpl = !!p.is_template;
@@ -1952,12 +2023,13 @@
           return '<div class="slide" data-card="' + i + '">' + (isTpl ? '<label class="pick-box" title="Tick to use this slide"><input type="checkbox" data-pick-slide="' + i + '"></label>' : "") + '<label class="num" title="Type a number to move this slide there"><input type="number" min="1" max="' + items.length + '" value="' + (i + 1) + '" data-pos="' + i + '" aria-label="Position"></label>' +
             '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + (x.proposal_id ? ' <span class="oneoff-badge" title="' + (x.proposal_id === id ? "Only in this proposal" : "From a pre-built proposal") + '">' + (x.proposal_id === id ? (isTpl ? "Page" : "One-off") : "Pre-built") + "</span>" : "") + "</span>" +
             '<a class="btn small slide-edit" href="#/slides/edit/' + x.id + "?back=" + encodeURIComponent("#/proposals/" + id) + '" title="' + (x.proposal_id ? "Edit this one-off slide" : "Edit this slide. Changes also update it in your slide library and any other proposal using it.") + '">&#9998; Edit slide</a>' +
-            (isTpl ? "" : priceFields(x._price, i)) +
+            (isTpl ? "" : priceFields(x._price, i, costsFor(x))) +
             '<span class="tools"><button type="button" data-mv="-1" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ' title="Move earlier">&larr;</button>' +
             '<button type="button" data-mv="1" data-i="' + i + '"' + (i === items.length - 1 ? " disabled" : "") + ' title="Move later">&rarr;</button>' +
             '<button type="button" class="del" data-rm="' + i + '" title="Remove from proposal">&#10005;</button></span></div></div>';
         }).join("") + "</div>" : '<p class="muted">No slides yet. <a href="#/slides?add=' + p.id + '">Choose slides from your library</a>.</p>') +
-        '</section>' + (isTpl ? '<section class="panel"><label class="dropzone big-drop" id="tplAddDrop">Drop more pages here to add them to the end of this proposal<br><span class="small">PDF or JPG / PNG slide images from your laptop. Or click to choose files.</span><input type="file" id="tplAddIn" accept="application/pdf,image/*" multiple hidden></label><div id="tplAddProgress"></div></section>' : "") +
+        '</section>' + (!isTpl && items.length ? '<section class="panel budget-panel" id="budgetPanel"></section>' : "") +
+        (isTpl ? '<section class="panel"><label class="dropzone big-drop" id="tplAddDrop">Drop more pages here to add them to the end of this proposal<br><span class="small">PDF or JPG / PNG slide images from your laptop. Or click to choose files.</span><input type="file" id="tplAddIn" accept="application/pdf,image/*" multiple hidden></label><div id="tplAddProgress"></div></section>' : "") +
         '<div class="actions"><span class="spacer"></span><button class="btn danger" type="button" id="prDelete">Delete proposal</button></div>';
       if (isTpl) wireDrop($("#tplAddDrop"), $("#tplAddIn"), function (f) { importToPrebuilt(f, id, $("#tplAddProgress")); });
 
@@ -2051,9 +2123,94 @@
           return saveOrder().then(function () { toast((open.length + close.length) + " page" + (open.length + close.length === 1 ? "" : "s") + " added"); viewProposal(id); });
         }).catch(fail).then(function () { btn.disabled = false; });
       });
+      // ---- Budget sheet
+      var saveBudget = function (r, patch) {
+        var row = Object.assign({ proposal_id: id }, patch);
+        if (r.rec) return sb.from("proposal_budget").update(patch).eq("id", r.rec.id).select("*").single().then(must).then(function (d) { Object.assign(r.rec, d); return r.rec; });
+        if (r.extra) return Promise.reject(new Error("missing line"));
+        row.slide_id = r.slide.id; row.opt = r.opt;
+        if (!("included" in patch)) row.included = r.included;
+        return sb.from("proposal_budget").upsert(row, { onConflict: "proposal_id,slide_id,opt" }).select("*").single().then(must)
+          .then(function (d) { recs.push(d); r.rec = d; return d; });
+      };
+      var drawBudget = function () {
+        var box = $("#budgetPanel"); if (!box) return;
+        if (!hasBudget) { box.innerHTML = '<h2>Budget sheet <span class="lock">Private</span></h2><p class="note">Run the <strong>add-proposal-budget</strong> SQL in Supabase to switch on your private costs and budget sheet.</p>'; return; }
+        var rows = budgetRows(items, recs), t = budgetTotals(rows);
+        box.innerHTML = '<div class="budget-head"><div><h2>Budget sheet <span class="lock">Private</span></h2>' +
+          '<p class="note">Builds itself from your slides and prices. Costs, profit and this sheet are only on your dashboard: never on the client link or PDF. Tick the lines the client is booking; other price options stay unticked.</p></div>' +
+          '<div class="toolbar"><button type="button" class="btn small" id="bAdd">+ Add line</button><button type="button" class="btn small primary" id="bCsv">Download for Excel</button></div></div>' +
+          '<div class="budget-scroll"><table class="budget"><thead><tr><th title="Include in totals">&#10003;</th><th>Item</th><th>Description</th><th>Times</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Unit price</th><th class="n">Total cost</th><th class="n">Total price</th><th class="n">Profit</th><th>Supplier</th><th></th></tr></thead><tbody>' +
+          rows.map(function (r, i) {
+            var n = r.qty == null ? 1 : r.qty, tc = r.cost != null ? r.cost * n : null, tp = r.price != null ? r.price * n : null, pf = tc != null && tp != null ? tp - tc : null;
+            return '<tr data-b="' + i + '" class="' + (r.included ? "" : "off") + (r.extra ? " extra" : "") + '">' +
+              '<td><input type="checkbox" data-f="included"' + (r.included ? " checked" : "") + ' aria-label="Include"></td>' +
+              '<td><input type="text" data-f="item" value="' + esc(r.item) + '" maxlength="200"></td>' +
+              '<td><input type="text" data-f="description" value="' + esc(r.description) + '" maxlength="500" placeholder="e.g. 2 x 45 min sets"></td>' +
+              '<td><input type="text" data-f="times" value="' + esc(r.times) + '" maxlength="200" placeholder="7pm&ndash;11pm"></td>' +
+              '<td class="n"><input type="text" inputmode="decimal" data-f="qty" value="' + esc(fmtNum(n)) + '"></td>' +
+              '<td class="n"><input type="text" inputmode="decimal" data-f="unit_cost" class="cost' + (r.cost == null && r.price != null && r.included ? " need" : "") + '" value="' + esc(fmtNum(r.cost)) + '" placeholder="Cost"></td>' +
+              '<td class="n"><input type="text" inputmode="decimal" data-f="unit_price" value="' + esc(fmtNum(r.price)) + '" placeholder="Price"' + (r.priceFromSlide && r.price != null ? ' title="From the slide price. Type to override for this sheet only."' : "") + "></td>" +
+              '<td class="n">' + aed(tc) + '</td><td class="n">' + aed(tp) + '</td><td class="n' + (pf != null && pf < 0 ? " neg" : "") + '">' + aed(pf) + "</td>" +
+              '<td><input type="text" data-f="supplier" value="' + esc(r.supplier) + '" maxlength="200" placeholder="Who supplies it"></td>' +
+              "<td>" + (r.extra ? '<button type="button" class="del" data-bdel="' + i + '" title="Remove line">&#10005;</button>' : "") + "</td></tr>";
+          }).join("") + "</tbody></table></div>" +
+          '<div class="budget-sum"><div><span>Total cost</span><b>' + aed(t.cost) + '</b></div><div><span>Total price (excl. VAT)</span><b>' + aed(t.price) + "</b></div>" +
+          '<div><span>VAT 5%</span><b>' + aed(t.price * 0.05) + '</b></div><div><span>Total incl. VAT</span><b>' + aed(t.price * 1.05) + "</b></div>" +
+          '<div class="' + (t.profit < 0 ? "neg" : "pos") + '"><span>Profit</span><b>' + aed(t.profit) + '</b></div><div><span>Margin</span><b>' + (t.margin == null ? "&ndash;" : t.margin.toFixed(1) + "%") + "</b></div></div>" +
+          (t.missingCost ? '<p class="note warn-note">' + t.missingCost + " ticked line" + (t.missingCost > 1 ? "s have" : " has") + " no cost yet, so profit may look higher than it is.</p>" : "");
+        var curRows = rows;
+        box.querySelector("tbody").addEventListener("change", function (e) {
+          var tr = e.target.closest("[data-b]"), f = e.target.getAttribute("data-f"); if (!tr || !f) return;
+          var r = curRows[+tr.getAttribute("data-b")], patch = {};
+          if (f === "included") patch.included = e.target.checked;
+          else if (f === "qty" || f === "unit_cost" || f === "unit_price") {
+            var v = e.target.value.trim(), num = toNum(v);
+            if (v && num == null) { toast("Please type a number", true); e.target.focus(); return; }
+            patch[f] = f === "qty" ? (num == null ? 1 : num) : num;
+          } else patch[f] = e.target.value.trim() || (f === "item" && r.slide ? null : "");
+          saveBudget(r, patch).then(function () { drawBudget(); syncCostInputs(); }).catch(fail);
+        });
+        box.querySelector("tbody").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-bdel]"); if (!b) return;
+          var r = curRows[+b.getAttribute("data-bdel")];
+          if (!confirm("Remove \"" + (r.item || "this line") + "\" from the budget?")) return;
+          sb.from("proposal_budget").delete().eq("id", r.rec.id).then(must).then(function () { recs = recs.filter(function (x) { return x !== r.rec; }); drawBudget(); }).catch(fail);
+        });
+        $("#bAdd").addEventListener("click", function () {
+          var pos = recs.reduce(function (m, b) { return Math.max(m, b.position || 0); }, 0) + 1;
+          sb.from("proposal_budget").insert({ proposal_id: id, item: "", qty: 1, position: pos, included: true }).select("*").single().then(must)
+            .then(function (d) { recs.push(d); drawBudget(); var ins = $all('#budgetPanel tr.extra input[data-f="item"]'); if (ins.length) ins[ins.length - 1].focus(); }).catch(fail);
+        });
+        $("#bCsv").addEventListener("click", function () {
+          var blob = new Blob([budgetCsv(p, budgetRows(items, recs))], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
+          a.href = URL.createObjectURL(blob); a.download = (p.title || "proposal").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") + "-budget-INTERNAL.csv";
+          document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        });
+      };
+      var syncCostInputs = function () {
+        $all("[data-prices]").forEach(function (box) {
+          var c = costsFor(items[+box.getAttribute("data-prices")]); if (!c) return;
+          box.querySelectorAll("[data-pc]").forEach(function (inp) { if (document.activeElement !== inp) { var v = c[+inp.getAttribute("data-pc")]; inp.value = v != null ? fmtNum(+v) : ""; } });
+        });
+      };
+      drawBudget();
+
       var grid = $("#prSlides");
       if (grid) grid.addEventListener("change", function (e) {
         var box = e.target.closest("[data-prices]"); if (!box) return;
+        if (e.target.hasAttribute("data-pc")) {
+          // Our private cost for this price option: saved to the budget sheet only.
+          var sx = items[+box.getAttribute("data-prices")], uiK = +e.target.getAttribute("data-pc"), rowsEls = box.querySelectorAll(".price-row"), opt = 0;
+          if (!rowsEls[uiK].querySelector("[data-pa]").value.trim()) { toast("Add the price first, then its cost", true); e.target.value = ""; return; }
+          for (var q = 0; q < uiK; q++) if (rowsEls[q].querySelector("[data-pa]").value.trim()) opt++;
+          var cv = e.target.value.trim(), cn = toNum(cv);
+          if (cv && cn == null) { toast("Please type a number for the cost", true); return; }
+          var br = budgetRows(items, recs).filter(function (r) { return r.slide && r.slide.id === sx.id && r.opt === opt; })[0];
+          if (!br) { toast("Save the price first, then add its cost", true); return; }
+          saveBudget(br, { unit_cost: cn }).then(function () { toast(cn == null ? "Cost removed" : "Cost saved (private)"); drawBudget(); }).catch(fail);
+          return;
+        }
         box.querySelectorAll(".price-row").forEach(function (row) { var l = row.querySelector("[data-pl]"); l.classList.toggle("need", !l.value.trim() && !!row.querySelector("[data-pa]").value.trim()); });
         var x = items[+box.getAttribute("data-prices")], rows = [];
         box.querySelectorAll(".price-row").forEach(function (row) {
@@ -2064,7 +2221,7 @@
         if (!hasPrice) { toast("Run the add-proposal-prices SQL in Supabase first, then try again.", true); return; }
         var stored = rows.length || note ? JSON.stringify({ p: rows, n: note }) : null;
         sb.from("proposal_slides").update({ price: stored }).eq("proposal_id", id).eq("slide_id", x.id).then(must)
-          .then(function () { x._price = stored || ""; toast(e.target.hasAttribute("data-pn") ? (note ? "Note saved" : "Note removed") : rows.length ? rows.length + " price" + (rows.length > 1 ? "s" : "") + " saved" : (e.target.hasAttribute("data-pl") ? "Add a price next to the name" : "Prices removed")); }).catch(fail);
+          .then(function () { x._price = stored || ""; drawBudget(); toast(e.target.hasAttribute("data-pn") ? (note ? "Note saved" : "Note removed") : rows.length ? rows.length + " price" + (rows.length > 1 ? "s" : "") + " saved" : (e.target.hasAttribute("data-pl") ? "Add a price next to the name" : "Prices removed")); }).catch(fail);
       });
       var busy = false;
       function moveTo(from, to) {
