@@ -83,9 +83,12 @@
     var band = g.createLinearGradient(RX, 0, RX + 800, 0);
     band.addColorStop(0, "rgba(255,255,255,0.92)"); band.addColorStop(380 / 800, "rgba(255,255,255,0.92)"); band.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = band; g.fillRect(RX, TOP + 28, W - RX, 150);
-    g.font = "54px GHPlayfair"; g.fillStyle = "rgb(20,20,20)"; g.textAlign = "left"; g.textBaseline = "top";
-    var tl = wrapChars(st.title, 20), ty = TOP + 28 + 75 - tl.length * 31 + 4;
-    tl.forEach(function (l) { g.fillText(l, RX + 90, ty); ty += 62; });
+    // title runs across the band up to the logo; a smaller size only if it would need 3+ lines
+    g.fillStyle = "rgb(20,20,20)"; g.textAlign = "left"; g.textBaseline = "top";
+    var tmax = W - 185 - 45 - 50 - (RX + 90), tl = [], ts = 54;
+    [54, 46, 40].some(function (sz) { ts = sz; g.font = sz + "px GHPlayfair"; tl = wrapWords(g, String(st.title || "").toUpperCase(), tmax); return tl.length <= 2; });
+    var step = Math.round(ts * 1.15), ty = TOP + 28 + 75 - tl.length * step / 2 + 4;
+    tl.forEach(function (l) { g.fillText(l, RX + 90, ty); ty += step; });
     var lw2 = 185, lh2 = lw2 * k.logo.height / k.logo.width; if (lh2 > 140) { lh2 = 140; lw2 = lh2 * k.logo.width / k.logo.height; }
     g.drawImage(k.logo, W - lw2 - 45, TOP + 30, lw2, lh2);
     // bio: biggest size that fits
@@ -130,7 +133,7 @@
       } else
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
-        var asPage = (d && d.type === "page") || (!d && /^tpl\//.test(slide.path || ""));
+        var asPage = (d && d.type === "page") || (!d && (/^tpl\//.test(slide.path || "") || /\/media\/equipment\//.test(slide.url || "")));
         st = { type: asPage ? "page" : (d && d.type) || (txt && txt.type) || "artist", page: { img: cur }, title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
         var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
