@@ -1834,11 +1834,13 @@
           });
       return getPid.then(function (id) {
         pid = id;
-        var savePage = function (canvas) {
+        var savePage = function (canvas, fileName) {
+          // Image files keep their file name as the slide name (e.g. "012 Rodeo Bull.jpg" -> "Rodeo Bull").
+          var nice = fileName ? fileName.replace(/\.(jpe?g|png|webp|gif)$/i, "").replace(/^\d{1,4}(\s+|[._-]\s*)/, "").replace(/[_]+/g, " ").trim() : "";
           return toJpg(canvas).then(function (blob) {
             var n = pos + 1, path = "tpl/" + pid + "/p" + String(n).padStart(3, "0") + "-" + stamp + ".jpg";
             return uploadBlob(SLIDE_BUCKET, path, blob).then(function () {
-              return sb.from("slides").insert({ title: title + " – page " + n, path: path, url: sb.storage.from(SLIDE_BUCKET).getPublicUrl(path).data.publicUrl, proposal_id: pid, sort_order: 0 }).select("id").single().then(must);
+              return sb.from("slides").insert({ title: nice ? nice.slice(0, 200) : title + " – page " + n, path: path, url: sb.storage.from(SLIDE_BUCKET).getPublicUrl(path).data.publicUrl, proposal_id: pid, sort_order: 0 }).select("id").single().then(must);
             }).then(function (sl) { return sb.from("proposal_slides").insert({ proposal_id: pid, slide_id: sl.id, position: pos }).then(must); })
               .then(function () { pos++; saved++; });
           });
@@ -1847,7 +1849,7 @@
         files.forEach(function (f, fi) {
           var label = files.length > 1 ? " (file " + (fi + 1) + " of " + files.length + ")" : "";
           if (/^image\//.test(f.type)) {
-            chain = chain.then(function () { say("saving " + esc(f.name) + label + "&hellip;"); return imgCanvas(f).then(savePage); });
+            chain = chain.then(function () { say("saving " + esc(f.name) + label + "&hellip;"); return imgCanvas(f).then(function (c) { return savePage(c, f.name); }); });
           } else {
             chain = chain.then(function () {
               say("reading " + esc(f.name) + label + "&hellip;");
