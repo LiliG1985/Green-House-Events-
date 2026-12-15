@@ -133,7 +133,7 @@
       } else
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
-        var asPage = (d && d.type === "page") || (!d && (/^tpl\//.test(slide.path || "") || /\/media\/equipment\//.test(slide.url || "")));
+        var asPage = (d && d.type === "page") || (!d && (/^tpl\//.test(slide.path || "") || /\/media\/(equipment|photobooths)\//.test(slide.url || "")));
         st = { type: asPage ? "page" : (d && d.type) || (txt && txt.type) || "artist", page: { img: cur }, title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
         var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
