@@ -352,3 +352,16 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .price-row.sc-row { grid-template-columns: 1.4fr 1fr; }
 .sc-fields > input[data-scn] { padding: .32rem .45rem; font-size: .82rem; }
 .sc-fields { border-top: 1px dashed rgba(201,168,76,.35); padding-top: .35rem; }
+.sup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.sup-card { margin: 0; }
+.sup-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; }
+.sup-head h2 { margin: 0 0 .2rem; }
+.sup-decks { list-style: none; margin: .9rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.sup-decks li a { display: flex; justify-content: space-between; gap: .6rem; padding: .7rem .2rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
+.sup-decks li a:hover span:first-child { color: var(--gold); }
+.sup-decks li { border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
+.sup-decks li a { border-bottom: 0; }
+.sup-share { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.slide-meta .sc-note { flex: 1 1 100%; order: 3; margin-top: .3rem; padding: .32rem .45rem; font-size: .8rem; border-style: dashed; border-color: rgba(201,168,76,.45); }
+.deck-mk { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: .8rem; }
+.deck-mk .note { flex: 1 1 100%; margin: 0; }
