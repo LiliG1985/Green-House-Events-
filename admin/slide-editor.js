@@ -48,6 +48,41 @@
     return lines;
   }
 
+  // The plain left panel: cream, a fine gold frame, a small heading and the details, one per line.
+  function spaced(g, t, cx, y, sp) {
+    var w = 0, i; for (i = 0; i < t.length; i++) w += g.measureText(t[i]).width + (i ? sp : 0);
+    var x = cx - w / 2; for (i = 0; i < t.length; i++) { g.fillText(t[i], x, y); x += g.measureText(t[i]).width + sp; }
+  }
+  function plainPanel(g, pn) {
+    g.fillStyle = "rgba(251,249,245,0.73)"; g.fillRect(0, 0, LW, H);
+    g.strokeStyle = "rgb(201,168,76)"; g.lineWidth = 2; g.strokeRect(41, 41, LW - 82, H - 82);
+    g.strokeStyle = "rgb(222,203,150)"; g.lineWidth = 1; g.strokeRect(52.5, 52.5, LW - 105, H - 105);
+    var cx = LW / 2, label = String(pn.label || "").trim().toUpperCase(), sub = String(pn.sub || "").trim().toUpperCase();
+    var items = String(pn.text || "").split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    g.textBaseline = "top"; g.textAlign = "left";
+    var size, lh, blocks, total;
+    for (size = 40; size >= 26; size -= 2) {
+      g.font = size + "px GHPlayfair"; lh = Math.round(size * 1.3);
+      blocks = items.map(function (t) { return wrapWords(g, t, LW - 210); });
+      total = (label ? 100 : 0) + (sub ? 48 : 0) + blocks.reduce(function (a, b) { return a + b.length * lh; }, 0) + Math.max(0, blocks.length - 1) * 44;
+      if (total <= H - 220) break;
+    }
+    var y = Math.round((H - total) / 2);
+    if (label) {
+      g.font = "23px GHPlex"; g.fillStyle = "rgb(154,120,48)"; spaced(g, label, cx, y, 6); y += 40;
+      g.strokeStyle = "rgb(201,168,76)"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx - 90, y + 20); g.lineTo(cx - 14, y + 20); g.moveTo(cx + 14, y + 20); g.lineTo(cx + 90, y + 20); g.stroke();
+      g.beginPath(); g.moveTo(cx, y + 12); g.lineTo(cx + 8, y + 20); g.lineTo(cx, y + 28); g.lineTo(cx - 8, y + 20); g.closePath(); g.stroke(); y += 60;
+    }
+    if (sub) { g.font = "21px GHPlex"; g.fillStyle = "rgb(120,100,60)"; spaced(g, sub, cx, y, 5); y += 48; }
+    g.font = size + "px GHPlayfair"; g.textAlign = "center";
+    blocks.forEach(function (ls, i) {
+      g.fillStyle = "rgb(30,30,30)"; ls.forEach(function (l) { g.fillText(l, cx, y); y += lh; });
+      if (i < blocks.length - 1) { g.fillStyle = "rgb(201,168,76)"; g.beginPath(); g.arc(cx, y + 16, 3, 0, 7); g.fill(); y += 44; }
+    });
+    g.textAlign = "left";
+  }
+
   function render(canvas, st, k) {
     var g = canvas.getContext("2d");
     if (st.type === "page") {
@@ -70,14 +105,16 @@
       g.beginPath(); g.moveTo((W - tw) / 2, y + 121); g.lineTo((W + tw) / 2, y + 121); g.stroke();
       return;
     }
-    var ph = st.photos.filter(function (p) { return p && p.img; }), boxes = [];
+    var ok = function (p) { return p && p.img; }, boxes = [];
     var put = function (p, x0, y0, x1, y1) { fit(g, p.img, x0, y0, x1, y1, p.fx, p.fy, p.z); boxes.push({ p: p, x0: x0, y0: y0, x1: x1, y1: y1 }); };
-    if (ph[0]) put(ph[0], 0, 0, LW, H);
+    var tops;
+    if (st.plain) { plainPanel(g, st.panel || {}); tops = st.photos.slice(1).filter(ok); }
+    else { var ph = st.photos.filter(ok); if (ph[0]) put(ph[0], 0, 0, LW, H); tops = ph.slice(1); }
     g.fillStyle = "rgb(250,248,244)"; g.fillRect(RX - 4, 0, W - RX + 4, TOP + 5);
-    if (ph.length >= 3) {
-      put(ph[1], RX, 0, RX + HALF, TOP);
-      put(ph[2], RX + HALF + G, 0, W, TOP);
-    } else if (ph[1]) put(ph[1], RX, 0, W, TOP);
+    if (tops.length >= 2) {
+      put(tops[0], RX, 0, RX + HALF, TOP);
+      put(tops[1], RX + HALF + G, 0, W, TOP);
+    } else if (tops[0]) put(tops[0], RX, 0, W, TOP);
     canvas._boxes = boxes;
     // title band, white fading to clear
     var band = g.createLinearGradient(RX, 0, RX + 800, 0);
@@ -126,7 +163,7 @@
       var st = null, canvas, timer, picks = [];
       if (cr) {
         loadKit().then(function (k) {
-          st = { type: "artist", title: cr.title || "", bio: cr.bio || "", category: cr.category || "", photos: [null, null, null], videos: (cr.videos || []).slice(0, 3) };
+          st = { type: "artist", title: cr.title || "", bio: cr.bio || "", category: cr.category || "", photos: [null, null, null], plain: false, panel: { label: cr.category || "", sub: "", text: "" }, videos: (cr.videos || []).slice(0, 3) };
           picks = (cr.photos || []).slice(0, 12);
           draw(k);
         }).catch(function (e) { o.fail(e); location.hash = o.back; });
@@ -134,7 +171,7 @@
       Promise.all([loadKit(), loadImg(slide.url + (slide.url.indexOf("?") < 0 ? "?" : "&") + "e=" + Date.now(), true)]).then(function (r) {
         var k = r[0], cur = r[1], d = slide.design || null, txt = (texts && texts[(d && d.origin) || slide.path]) || null;
         var asPage = (d && d.type === "page") || (!d && (/^tpl\//.test(slide.path || "") || /\/media\/(equipment|photobooths)\//.test(slide.url || "")));
-        st = { type: asPage ? "page" : (d && d.type) || (txt && txt.type) || "artist", page: { img: cur }, title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
+        st = { type: asPage ? "page" : (d && d.type) || (txt && txt.type) || "artist", page: { img: cur }, title: (d && d.title) || (txt && txt.title) || slide.title || "", bio: (d && d.bio != null ? d.bio : (txt && txt.bio) || ""), photos: [], plain: !!(d && d.plain), panel: (d && d.panel) || { label: slide.category || "", sub: "", text: "" }, videos: String(slide.video_url || "").split(/\s+/).filter(Boolean).slice(0, 3) };
         var photoLoads = d && d.photos ? d.photos.map(function (p) { return p ? loadImg(p.url, true).then(function (im) { return { img: im, url: p.url, fx: p.fx, fy: p.fy, z: p.z || 1, cut: !!p.cut }; }) : null; })
           : [{ img: cropOf(cur, 0, 0, LW, H), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX, 0, RX + HALF, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }, { img: cropOf(cur, RX + HALF + G, 0, W, TOP), fx: 0.5, fy: 0.5, fresh: true, cut: true }];
         return Promise.all(photoLoads).then(function (ps) { st.photos = ps.concat([null, null, null]).slice(0, 3); draw(k); });
@@ -158,14 +195,19 @@
       }
 
       function slot(i) {
-        var p = st.photos[i], label = ["Main photo (left)", "Top photo 1", "Top photo 2"][i];
+        var p = st.photos[i], label = ["Main photo (left)", "Top photo 1", "Top photo 2"][i], pn = st.panel || {};
+        var pick = i === 0 ? '<div class="se-left-mode"><span class="hint">Left side</span><button type="button" data-left="photo" class="' + (st.plain ? "" : "on") + '">Photo</button><button type="button" data-left="plain" class="' + (st.plain ? "on" : "") + '">Plain panel</button></div>' : "";
+        if (i === 0 && st.plain) return '<div class="se-slot" data-slot="0"><div class="se-slot-head"><strong>Left side: plain panel</strong></div>' + pick +
+          '<label class="field">Small heading <span class="hint">e.g. Photo Booths</span><input type="text" id="sePnLabel" value="' + esc(pn.label || "") + '"></label>' +
+          '<label class="field">Sub-heading <span class="hint">Optional, e.g. What&rsquo;s included</span><input type="text" id="sePnSub" value="' + esc(pn.sub || "") + '"></label>' +
+          '<label class="field">Details <span class="hint">One per line, 3 to 5 works best</span><textarea id="sePnText" rows="5">' + esc(pn.text || "") + "</textarea></label></div>";
         return '<div class="se-slot" data-slot="' + i + '"><div class="se-slot-head"><strong>' + label + "</strong>" +
           '<label class="btn small">' + (p ? "Replace" : "Add photo") + '<input type="file" accept="image/*" hidden data-file="' + i + '"></label>' +
           (p ? '<button type="button" class="linkbtn del" data-remove="' + i + '">Remove</button>' : "") + "</div>" +
           (p ? '<label class="se-range">Zoom<input type="range" min="100" max="400" value="' + Math.round((p.z || 1) * 100) + '" data-z="' + i + '"></label>' +
             '<label class="se-range">Left &harr; Right<input type="range" min="0" max="100" value="' + Math.round(p.fx * 100) + '" data-fx="' + i + '"></label>' +
             '<label class="se-range">Up &harr; Down<input type="range" min="0" max="100" value="' + Math.round(p.fy * 100) + '" data-fy="' + i + '"></label>' +
-            '<button type="button" class="btn small" data-reset="' + i + '">Reset framing</button>' : "") + "</div>";
+            '<button type="button" class="btn small" data-reset="' + i + '">Reset framing</button>' : "") + pick + "</div>";
       }
       function draw(k) {
         var isDiv = st.type === "divider", isPage = st.type === "page";
@@ -248,15 +290,22 @@
           });
         });
         app.querySelectorAll("[data-remove]").forEach(function (b) {
-          b.addEventListener("click", function () { var i = +b.getAttribute("data-remove"); st.photos[i] = null; st.photos = st.photos.filter(Boolean).concat([null, null, null]).slice(0, 3); draw(k); });
+          b.addEventListener("click", function () { var i = +b.getAttribute("data-remove"); st.photos[i] = null;
+            st.photos = st.plain ? [st.photos[0]].concat(st.photos.slice(1).filter(Boolean), [null, null]).slice(0, 3) : st.photos.filter(Boolean).concat([null, null, null]).slice(0, 3); draw(k); });
         });
         app.querySelectorAll("[data-vid]").forEach(function (inp) {
           inp.addEventListener("input", function () { st.videos = st.videos || []; st.videos[+inp.getAttribute("data-vid")] = inp.value; });
         });
+        app.querySelectorAll("[data-left]").forEach(function (b) {
+          b.addEventListener("click", function () { st.plain = b.getAttribute("data-left") === "plain"; draw(k); });
+        });
+        [["sePnLabel", "label"], ["sePnSub", "sub"], ["sePnText", "text"]].forEach(function (x) {
+          var el = document.getElementById(x[0]); if (el) el.addEventListener("input", function () { st.panel = st.panel || {}; st.panel[x[1]] = el.value; later(); });
+        });
         var cs = document.getElementById("seCat"); if (cs) cs.addEventListener("change", function (ev) { st.category = ev.target.value; });
         app.querySelectorAll("[data-pick-photo]").forEach(function (b) {
           b.addEventListener("click", function () {
-            var empty = st.photos.indexOf(null); if (empty < 0) { o.toast("All three photo spots are full. Remove or replace one first.", true); return; }
+            var empty = st.photos.indexOf(null, st.plain ? 1 : 0); if (empty < 0) { o.toast("All three photo spots are full. Remove or replace one first.", true); return; }
             b.disabled = true;
             loadImg(picks[+b.getAttribute("data-pick-photo")], true).then(function (im) {
               var c = document.createElement("canvas"), s = Math.min(1, 2000 / Math.max(im.width, im.height));
@@ -283,7 +332,7 @@
         var isDiv = st.type === "divider", vids = isDiv ? [] : readVideos();
         if (vids === null) return;
         if (!st.title.trim()) { o.toast(isDiv ? "Add a heading first." : cr.proposalId ? "Add a title first." : "Add the act's name first.", true); return; }
-        if (!isDiv && !st.photos.some(Boolean)) { o.toast("Add at least one photo first.", true); return; }
+        if (!isDiv && !st.photos.some(Boolean) && !st.plain) { o.toast("Add at least one photo first.", true); return; }
         btn.disabled = true; btn.textContent = "Creating...";
         var stamp = Date.now().toString(36), key = "new-" + stamp + Math.random().toString(36).slice(2, 7), path = key + ".jpg";
         (isDiv ? Promise.resolve([]) : uploadPhotos(key, stamp)).then(function (photos) {
@@ -296,7 +345,7 @@
           }).then(function (order) {
             var row = { title: st.title.trim(), category: cr.proposalId ? null : (st.category || null), artist_id: cr.artist_id || null, sort_order: cr.proposalId ? 0 : order, path: path,
               url: sb.storage.from(bucket).getPublicUrl(path).data.publicUrl,
-              design: { v: 1, type: st.type, title: st.title, bio: st.bio, photos: photos.filter(function () { return true; }), origin: path } };
+              design: { v: 1, type: st.type, title: st.title, bio: st.bio, photos: photos.filter(function () { return true; }), origin: path, plain: !!st.plain, panel: st.panel || null } };
             if (cr.proposalId) row.proposal_id = cr.proposalId;
             if (vids.length) row.video_url = vids.join("\n");
             return sb.from("slides").insert(row).select("id").single().then(function (r) {
@@ -354,7 +403,7 @@
           return toBlob(canvas, 0.92).then(function (blob) {
             return sb.storage.from(bucket).upload(newPath, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(o.must);
           }).then(function () {
-            var design = { v: 1, type: st.type, title: st.title, bio: st.bio, photos: st.type === "divider" ? [] : photos, origin: origin };
+            var design = { v: 1, type: st.type, title: st.title, bio: st.bio, photos: st.type === "divider" ? [] : photos, origin: origin, plain: !!st.plain, panel: st.panel || null };
             var row = { url: sb.storage.from(bucket).getPublicUrl(newPath).data.publicUrl, path: newPath, design: design };
             if (st.title.trim()) row.title = st.title.trim();
             if (st.type !== "divider") row.video_url = vids.length ? vids.join("\n") : null;

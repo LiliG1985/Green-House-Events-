@@ -367,3 +367,7 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .deck-mk .note { flex: 1 1 100%; margin: 0; }
 .sup-tag { display: inline-block; font-size: .66rem; letter-spacing: 1px; text-transform: uppercase; padding: .15rem .45rem; border: 1px solid var(--gold); color: var(--gold); border-radius: 3px; }
 .sup-price { display: block; flex: 1 1 100%; line-height: 1.5; }
+.se-left-mode{display:flex;align-items:center;gap:.4rem;margin-top:.7rem;flex-wrap:wrap}
+.se-left-mode .hint{margin-right:.3rem}
+.se-left-mode button{background:transparent;border:1px solid rgba(201,168,76,.45);color:inherit;padding:.35rem .8rem;font:inherit;font-size:.8rem;cursor:pointer;border-radius:2px}
+.se-left-mode button.on{background:var(--gold);color:#0a1f18;border-color:var(--gold)}
