@@ -2085,8 +2085,8 @@
         '<br><button class="btn primary" type="button" id="prSave">Save details</button>' +
         ("is_template" in p ? ' <label class="sent-tick' + (isTpl ? " on" : "") + '" style="margin-left:1rem" title="Pre-built proposals sit in their own tab, ready to pick slides from"><input type="checkbox" id="prTpl"' + (isTpl ? " checked" : "") + "><span>Keep as a pre-built proposal</span></label>" : "") + "</section>" +
         pickBar +
-        '<section class="panel"' + (isTpl ? " hidden" : "") + '><h2>Client link ' + sw("prShared", p.shared, "Link switched on") + ' <label class="sent-tick' + (p.sent_at ? " on" : "") + '"><input type="checkbox" id="prSent"' + (p.sent_at ? " checked" : "") + '><span>' + (p.sent_at ? "Sent " + fmtDate(p.sent_at) : "Mark as sent") + "</span></label></h2>" +
-        '<p class="note">When the link is on, anyone you send it to can view and download this proposal. Switch it off at any time.</p>' +
+        '<section class="panel"><h2>' + (isTpl ? "View-only link" : "Client link") + " " + sw("prShared", p.shared, "Link switched on") + ' <label class="sent-tick' + (p.sent_at ? " on" : "") + '"><input type="checkbox" id="prSent"' + (p.sent_at ? " checked" : "") + '><span>' + (p.sent_at ? "Sent " + fmtDate(p.sent_at) : "Mark as sent") + "</span></label></h2>" +
+        '<p class="note">' + (isTpl ? "Send the whole " + (p.supplier ? "list" : "proposal") + " to a client to browse. They see only the slides and the name &ldquo;" + esc(p.title) + "&rdquo;: never the supplier, costs or notes." : "When the link is on, anyone you send it to can view and download this proposal.") + " Switch it off at any time.</p>" +
         '<div class="linkrow"><input type="text" id="prLink" readonly value="' + esc(link) + '"><button class="btn" type="button" id="prCopy">Copy link</button></div></section>' +
         '<section class="panel"><h2>Slides <span class="muted small">' + items.length + " in this proposal</span></h2>" +
         (items.length > 1 ? '<div class="order-help"><p class="note"><strong>To reorder:</strong> drag a slide by its picture and drop it where you want it, or type a new number in its corner.</p>' +
