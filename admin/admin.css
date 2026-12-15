@@ -365,3 +365,5 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .slide-meta .sc-note { flex: 1 1 100%; order: 3; margin-top: .3rem; padding: .32rem .45rem; font-size: .8rem; border-style: dashed; border-color: rgba(201,168,76,.45); }
 .deck-mk { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: .8rem; }
 .deck-mk .note { flex: 1 1 100%; margin: 0; }
+.sup-tag { display: inline-block; font-size: .66rem; letter-spacing: 1px; text-transform: uppercase; padding: .15rem .45rem; border: 1px solid var(--gold); color: var(--gold); border-radius: 3px; }
+.sup-price { display: block; flex: 1 1 100%; line-height: 1.5; }

@@ -1555,20 +1555,34 @@
       $("#sCat").hidden = pre; $("#slideDrop").hidden = pre;
       $("#slideDrop").nextElementSibling.hidden = pre;
       document.querySelector(".pagehead .toolbar").hidden = pre;
-      document.querySelector(".pagehead p.muted").textContent = pre
-        ? "Pages from a pre-built proposal. Tick the ones you need, then add them to a proposal. You can mix them with library slides."
+      var dk = pre && srcDecks[slideState.src];
+      document.querySelector(".pagehead p.muted").textContent = dk && dk.supplier
+        ? "Supplier: " + dk.supplier + " \u2013 " + dk.title + ". Every slide here is booked through " + dk.supplier + ". Tick the ones you need and add them to a proposal: price, cost and supplier come with them."
+        : pre ? "Pages from a pre-built proposal. Tick the ones you need, then add them to a proposal. You can mix them with library slides."
         : "Your proposal slide library. Tick slides, then add them to a proposal.";
     }
-    sb.from("proposals").select("id,title,is_template").eq("is_template", true).order("title").then(function (r) {
+    var srcDecks = {};
+    sb.from("proposals").select("id,title,is_template,supplier").eq("is_template", true).order("title")
+      .then(function (r) { return r.error && /supplier/.test(r.error.message || "") ? sb.from("proposals").select("id,title,is_template").eq("is_template", true).order("title") : r; })
+      .then(function (r) {
       if (r.error || !r.data || !r.data.length) { if (slideState.src) { slideState.src = ""; } $("#sSrc").hidden = !!(r.error || !(r.data || []).length); return; }
-      $("#sSrc").innerHTML = '<option value="">Slide library</option><optgroup label="Pre-built proposals">' +
-        r.data.map(function (p) { return '<option value="' + p.id + '"' + (p.id === slideState.src ? " selected" : "") + ">" + esc(p.title) + "</option>"; }).join("") + "</optgroup>";
+      var opt = function (p, label) { srcDecks[p.id] = p; return '<option value="' + p.id + '"' + (p.id === slideState.src ? " selected" : "") + ">" + esc(label) + "</option>"; };
+      var pre = r.data.filter(function (p) { return !p.supplier; }), bySup = {};
+      r.data.filter(function (p) { return p.supplier; }).forEach(function (p) { (bySup[p.supplier] = bySup[p.supplier] || []).push(p); });
+      $("#sSrc").innerHTML = '<option value="">Slide library</option>' +
+        Object.keys(bySup).sort().map(function (k) { return '<optgroup label="Supplier: ' + esc(k) + '">' + bySup[k].map(function (p) { return opt(p, k + " \u2013 " + p.title); }).join("") + "</optgroup>"; }).join("") +
+        (pre.length ? '<optgroup label="Pre-built proposals">' + pre.map(function (p) { return opt(p, p.title); }).join("") + "</optgroup>" : "");
+      if (slideState.src) setSrcUi();
     });
     function load() {
       setSrcUi();
       if (slideState.src) {
-        return sb.from("proposal_slides").select("position,slides(id,title,category,url,path,sort_order,created_at,artist_id,video_url,proposal_id,artists(name,slug))").eq("proposal_id", slideState.src).order("position")
-          .then(function (r) { if (r.error) throw r.error; all = r.data.filter(function (x) { return x.slides; }).map(function (x) { x.slides._pre = true; return x.slides; }); draw(); });
+        var sel = "position,price,slides(id,title,category,url,path,sort_order,created_at,artist_id,video_url,proposal_id,artists(name,slug)";
+        return sb.from("proposal_slides").select(sel + ",slide_costs(options,supplier))").eq("proposal_id", slideState.src).order("position")
+          .then(function (r) { return r.error ? sb.from("proposal_slides").select(sel + ")").eq("proposal_id", slideState.src).order("position") : r; })
+          .then(function (r) { if (r.error) throw r.error; all = r.data.filter(function (x) { return x.slides; }).map(function (x) {
+            var sc = x.slides.slide_costs; sc = Array.isArray(sc) ? sc[0] : sc;
+            x.slides._pre = true; x.slides._price = x.price || ""; x.slides._sc = sc || null; return x.slides; }); draw(); });
       }
       return hasPropCol().then(function (hp) {
       var q = function (cols) { return libOnly(sb.from("slides").select(cols), hp).order("sort_order").order("created_at").range(0, 4999); };
@@ -1590,7 +1604,7 @@
           '<img loading="lazy" src="' + esc(x.url) + '" alt=""><span class="tick">' + (on ? "&#10003;" : "") + "</span></button>" +
           '<div class="slide-meta"><input type="text" value="' + esc(x.title) + '" data-title="' + x.id + '" aria-label="Slide title">' +
           (x._pre ? "" : '<select data-cat="' + x.id + '">' + slideCatOptions(x.category, false) + "</select>") + videoField(x) +
-          (x._pre ? (x.proposal_id ? '<span class="small muted">Pre-built page</span>' : '<span class="small muted">Library slide</span>') : x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<span class="small muted">No act linked</span>') +
+          (x._pre ? (x._sc && x._sc.supplier ? '<span class="sup-tag">' + esc(x._sc.supplier) + "</span>" + supPriceLine(x) : x.proposal_id ? '<span class="small muted">Pre-built page</span>' : '<span class="small muted">Library slide</span>') : x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<span class="small muted">No act linked</span>') +
           '<a class="linkbtn" href="#/slides/edit/' + x.id + '">Edit</a>' + (x._pre ? "" : '<button type="button" class="linkbtn del" data-del="' + x.id + '" title="Delete slide">Delete</button>') + "</div></div>";
       }).join("") : '<p class="muted center">No slides yet. Upload your proposal slides to get started.</p>';
       drawSel();
@@ -2017,6 +2031,14 @@
   function aed(n) { return n == null || isNaN(n) ? "&ndash;" : "AED " + fmtNum(n); }
   function noBudgetTable(e) { return e && /proposal_budget|relation|schema cache/i.test(e.message || ""); }
   var curSC = {};
+  // "AED 15,600 · cost 12,000" under a supplier slide (dashboard only).
+  function supPriceLine(x) {
+    var pr = GHPDF.parsePrice(x._price).rows, o = (x._sc && x._sc.options) || [];
+    var parts = (pr.length ? pr : o.map(function (c) { return [c[0], ""]; })).map(function (r, k) {
+      return (r[0] ? esc(r[0]) + ": " : "") + (r[1] ? esc(r[1]) : "no price yet") + (o[k] ? ' <span class="muted">&middot; cost ' + fmtNum(+o[k][1]) + "</span>" : "");
+    });
+    return parts.length ? '<span class="small sup-price">' + parts.join("<br>") + "</span>" : '<span class="small muted">Price on request</span>';
+  }
   function supplierCostFields(sc, i) {
     var o = (sc && sc.options) || [], h = '<div class="price-fields sc-fields" data-sc="' + i + '"><span class="pf-head">&#128274; Supplier cost <span class="pf-cost-head">only you see this</span></span>';
     for (var k = 0; k < 3; k++) {
@@ -2143,7 +2165,8 @@
         (items.length && !isTpl ? '<p class="note">Prices appear only on this proposal, its client link and its PDF. Add up to three per slide. The left box says what each price is for (Solo, Duo, Trio, Band of 5&hellip;) and shows next to the price. Add a short note underneath for set times and so on. Leave them empty to show nothing.</p>' : "") +
         (items.length ? '<div class="slide-grid order' + (propCompact ? " compact-order" : "") + '" id="prSlides">' + items.map(function (x, i) {
           return '<div class="slide" data-card="' + i + '">' + (isTpl ? '<label class="pick-box" title="Tick to use this slide"><input type="checkbox" data-pick-slide="' + i + '"></label>' : "") + '<label class="num" title="Type a number to move this slide there"><input type="number" min="1" max="' + items.length + '" value="' + (i + 1) + '" data-pos="' + i + '" aria-label="Position"></label>' +
-            '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + (x.proposal_id ? ' <span class="oneoff-badge" title="' + (x.proposal_id === id ? "Only in this proposal" : "From a pre-built proposal") + '">' + (x.proposal_id === id ? (isTpl ? "Page" : "One-off") : "Pre-built") + "</span>" : "") + "</span>" +
+            '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + (x.proposal_id && !(SC[x.id] && SC[x.id].supplier) ? ' <span class="oneoff-badge" title="' + (x.proposal_id === id ? "Only in this proposal" : "From a pre-built proposal") + '">' + (x.proposal_id === id ? (isTpl ? "Page" : "One-off") : "Pre-built") + "</span>" : "") +
+              (SC[x.id] && SC[x.id].supplier && !isTpl ? ' <span class="sup-tag" title="Booked through this supplier">' + esc(SC[x.id].supplier) + "</span>" : "") + "</span>" +
             '<a class="btn small slide-edit" href="#/slides/edit/' + x.id + "?back=" + encodeURIComponent("#/proposals/" + id) + '" title="' + (x.proposal_id ? "Edit this one-off slide" : "Edit this slide. Changes also update it in your slide library and any other proposal using it.") + '">&#9998; Edit slide</a>' +
             (isTpl ? (p.supplier && hasSC ? priceFields(x._price, i, deckCosts(x)) + '<input type="text" class="sc-note" data-scn="' + i + '" maxlength="200" placeholder="&#128274; Supplier note, e.g. min 2-day rental" value="' + esc((SC[x.id] && SC[x.id].notes) || "") + '">' : "") : priceFields(x._price, i, costsFor(x))) +
             '<span class="tools"><button type="button" data-mv="-1" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ' title="Move earlier">&larr;</button>' +
