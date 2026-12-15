@@ -349,3 +349,6 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .budget-sum .pos b { color: #7fd1a0; }
 .warn-note { color: #e3b866; }
 @media (max-width: 900px) { .budget-sum { grid-template-columns: repeat(2, 1fr); } }
+.price-row.sc-row { grid-template-columns: 1.4fr 1fr; }
+.sc-fields > input[data-scn] { padding: .32rem .45rem; font-size: .82rem; }
+.sc-fields { border-top: 1px dashed rgba(201,168,76,.35); padding-top: .35rem; }

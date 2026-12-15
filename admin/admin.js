@@ -1724,32 +1724,37 @@
   // ---------- proposals ----------
   var propTab = "client";
   function viewProposals() {
-    var tpl = propTab === "prebuilt";
-    app.innerHTML = '<div class="pagehead"><div><h1>Proposals</h1><p class="muted">' + (tpl
-        ? "Pre-built proposals are full proposals you keep on file. Open one and tick just the slides you need for a client."
+    var tpl = propTab !== "client", sup = propTab === "supplier";
+    app.innerHTML = '<div class="pagehead"><div><h1>Proposals</h1><p class="muted">' + (sup
+        ? "Supplier decks hold a supplier's equipment slides with your private costs. Add a slide to a client proposal and its cost, and price at your markup, fill in for you."
+        : tpl ? "Pre-built proposals are full proposals you keep on file. Open one and tick just the slides you need for a client."
         : "Build a proposal from your slide library, download it as a PDF or send the client a private link.") + "</p></div>" +
       '<div class="toolbar">' + (tpl ? '<label class="btn" for="tplPdf">Upload from laptop<input type="file" id="tplPdf" accept="application/pdf,image/*" multiple hidden></label>' : "") +
-      '<button class="btn primary" type="button" id="newProp">' + (tpl ? "+ New pre-built proposal" : "+ New proposal") + "</button></div></div>" +
-      '<div class="tabs" id="propTabs"><button type="button" data-pt="client" class="' + (tpl ? "" : "on") + '">Client proposals</button><button type="button" data-pt="prebuilt" class="' + (tpl ? "on" : "") + '">Pre-built proposals</button></div>' +
-      (tpl ? '<label class="dropzone big-drop" id="tplDrop">Drop a proposal here to save it as a pre-built proposal<br><span class="small">A PDF (every page becomes a slide) or a set of slide images (JPG / PNG, put in order by file name). Or click to choose from your laptop.</span><input type="file" id="tplDropIn" accept="application/pdf,image/*" multiple hidden></label>' : "") +
+      '<button class="btn primary" type="button" id="newProp">' + (sup ? "+ New supplier deck" : tpl ? "+ New pre-built proposal" : "+ New proposal") + "</button></div></div>" +
+      '<div class="tabs" id="propTabs"><button type="button" data-pt="client" class="' + (tpl ? "" : "on") + '">Client proposals</button><button type="button" data-pt="prebuilt" class="' + (tpl && !sup ? "on" : "") + '">Pre-built proposals</button><button type="button" data-pt="supplier" class="' + (sup ? "on" : "") + '">Supplier decks</button></div>' +
+      (sup ? '<label class="dropzone big-drop" id="tplDrop">Drop a supplier deck here<br><span class="small">Select all the slide images <strong>and</strong> the supplier-costs CSV file together and drop them in. The costs are saved privately against each slide. Or click to choose from your laptop.</span><input type="file" id="tplDropIn" accept="application/pdf,image/*,.csv,text/csv" multiple hidden></label>'
+        : tpl ? '<label class="dropzone big-drop" id="tplDrop">Drop a proposal here to save it as a pre-built proposal<br><span class="small">A PDF (every page becomes a slide) or a set of slide images (JPG / PNG, put in order by file name). Or click to choose from your laptop.</span><input type="file" id="tplDropIn" accept="application/pdf,image/*" multiple hidden></label>' : "") +
       '<div id="tplProgress"></div><div id="propList"><p class="muted">Loading&hellip;</p></div>';
     $("#propTabs").addEventListener("click", function (ev) { var t = ev.target.getAttribute("data-pt"); if (t && t !== propTab) { propTab = t; viewProposals(); } });
     $("#newProp").addEventListener("click", function () {
-      var title = prompt(tpl ? "Name for the pre-built proposal (e.g. NYE Entertainment Portfolio):" : "Name for the new proposal (e.g. Grand Hyatt NYE 2026):");
+      var title = prompt(sup ? "Name for the supplier deck (e.g. Double Deckers Equipment):" : tpl ? "Name for the pre-built proposal (e.g. NYE Entertainment Portfolio):" : "Name for the new proposal (e.g. Grand Hyatt NYE 2026):");
       if (!title) return;
       var row = { title: title.trim() }; if (tpl) row.is_template = true;
+      if (sup) { var sn = prompt("Supplier's name (private, only on your dashboard):"); if (!sn) return; row.supplier = sn.trim(); }
       sb.from("proposals").insert(row).select("id").single().then(function (r) {
         if (r.error && /is_template/.test(r.error.message || "")) throw new Error("Run the add-prebuilt-proposals SQL in Supabase first, then try again.");
         return must(r);
       }).then(function (r) { location.hash = "#/proposals/" + r.id; }).catch(fail);
     });
     if (tpl) {
-      $("#tplPdf").addEventListener("change", function (ev) { var f = Array.prototype.slice.call(ev.target.files); ev.target.value = ""; if (f.length) importToPrebuilt(f); });
-      wireDrop($("#tplDrop"), $("#tplDropIn"), function (f) { importToPrebuilt(f); });
+      $("#tplPdf").addEventListener("change", function (ev) { var f = Array.prototype.slice.call(ev.target.files); ev.target.value = ""; if (f.length) importToPrebuilt(f, null, null, sup); });
+      wireDrop($("#tplDrop"), $("#tplDropIn"), function (f) { importToPrebuilt(f, null, null, sup); });
     }
     var hasSent = true, hasTpl = true, cols = "id,title,client,event_date,shared,updated_at,proposal_slides(count)";
     var base = function (c) { return sb.from("proposals").select(c).order("updated_at", { ascending: false }).range(0, 999); };
-    base(cols + ",sent_at,is_template")
+    var hasSup = true;
+    base(cols + ",sent_at,is_template,supplier")
+      .then(function (r) { if (r.error && /supplier/.test(r.error.message || "")) { hasSup = false; return base(cols + ",sent_at,is_template"); } return r; })
       .then(function (r) {
         if (r.error && /is_template/.test(r.error.message || "")) { hasTpl = false; return base(cols + ",sent_at"); }
         return r;
@@ -1758,13 +1763,14 @@
       .then(function (r) {
         if (r.error) return fail(r.error);
         if (tpl && !hasTpl) { $("#propList").innerHTML = '<section class="panel"><p>Run the <strong>add-prebuilt-proposals</strong> SQL in Supabase first, then reload this page.</p></section>'; return; }
-        var rows = r.data.filter(function (p) { return !!p.is_template === tpl; });
-        if (!rows.length) { $("#propList").innerHTML = '<p class="muted center">' + (tpl ? "No pre-built proposals yet. Upload a proposal PDF or start one from your slide library." : "No proposals yet.") + "</p>"; return; }
-        $("#propList").innerHTML = '<table class="list"><thead><tr><th>' + (tpl ? "Pre-built proposal" : "Proposal") + '</th><th class="hide-m">' + (tpl ? "" : "Client") + '</th><th class="hide-m">' + (tpl ? "" : "Event date") + "</th><th>Slides</th>" + (tpl ? "" : "<th>Client link</th><th>Sent</th>") + "<th></th></tr></thead><tbody>" +
+        if (sup && !hasSup) { $("#propList").innerHTML = '<section class="panel"><p>Run the <strong>add-supplier-decks</strong> SQL in Supabase first, then reload this page.</p></section>'; return; }
+        var rows = r.data.filter(function (p) { return !!p.is_template === tpl && (!tpl || !!p.supplier === sup); });
+        if (!rows.length) { $("#propList").innerHTML = '<p class="muted center">' + (sup ? "No supplier decks yet. Drop a supplier's slides and costs file above." : tpl ? "No pre-built proposals yet. Upload a proposal PDF or start one from your slide library." : "No proposals yet.") + "</p>"; return; }
+        $("#propList").innerHTML = '<table class="list"><thead><tr><th>' + (sup ? "Supplier deck" : tpl ? "Pre-built proposal" : "Proposal") + '</th><th class="hide-m">' + (sup ? "Supplier" : tpl ? "" : "Client") + '</th><th class="hide-m">' + (tpl ? "" : "Event date") + "</th><th>Slides</th>" + (tpl ? "" : "<th>Client link</th><th>Sent</th>") + "<th></th></tr></thead><tbody>" +
           rows.map(function (p) {
             var n = (p.proposal_slides && p.proposal_slides[0] && p.proposal_slides[0].count) || 0;
             return '<tr><td class="name"><a href="#/proposals/' + p.id + '">' + esc(p.title) + '</a><div class="sub">Edited ' + fmtDate(p.updated_at) + "</div></td>" +
-              '<td class="hide-m sub">' + (tpl ? "" : esc(p.client || "")) + '</td><td class="hide-m sub">' + (!tpl && p.event_date ? fmtDate(p.event_date) : "") + "</td>" +
+              '<td class="hide-m sub">' + (sup ? esc(p.supplier || "") : tpl ? "" : esc(p.client || "")) + '</td><td class="hide-m sub">' + (!tpl && p.event_date ? fmtDate(p.event_date) : "") + "</td>" +
               "<td>" + n + "</td>" + (tpl ? "" : '<td><span class="pill ' + (p.shared ? "live" : "hidden") + '">' + (p.shared ? "On" : "Off") + "</span></td>" +
               '<td><label class="sent-tick' + (p.sent_at ? " on" : "") + '"><input type="checkbox" data-sent="' + p.id + '"' + (p.sent_at ? " checked" : "") + '><span>' + (p.sent_at ? "Sent " + fmtDate(p.sent_at) : "Not sent") + "</span></label></td>") +
               '<td><a class="btn sm" href="#/proposals/' + p.id + '">' + (tpl ? "Pick slides" : "Open") + "</a></td></tr>";
@@ -1792,15 +1798,47 @@
   }
   // Turns PDFs (one page each) and slide images into pages of a pre-built proposal.
   // With pid it adds to the end of that proposal; without, it makes a new pre-built proposal.
-  function importToPrebuilt(fileList, pid, box) {
+  // Supplier costs CSV: file, label 1, cost 1, label 2, cost 2, label 3, cost 3, notes (+ optional supplier column).
+  function parseCsv(text) {
+    var rows = [], row = [], cell = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+  }
+  function costKey(n) { return String(n || "").replace(/\.(jpe?g|png|webp|gif)$/i, "").trim().toLowerCase(); }
+  function readCostCsv(file) {
+    return file.text().then(function (t) {
+      var rows = parseCsv(t.replace(/^\ufeff/, "")), head = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); }), map = {}, supplier = "";
+      var col = function (name) { return head.indexOf(name); };
+      rows.forEach(function (r) {
+        var g = function (name) { var i = col(name); return i < 0 ? "" : String(r[i] || "").trim(); };
+        var opts = [];
+        for (var k = 1; k <= 3; k++) { var c = toNum(g("cost " + k)); if (c != null) opts.push([g("label " + k), c]); }
+        if (g("supplier")) supplier = supplier || g("supplier");
+        if (g("file")) map[costKey(g("file"))] = { options: opts, notes: g("notes"), supplier: g("supplier") };
+      });
+      return { map: map, supplier: supplier };
+    });
+  }
+  function importToPrebuilt(fileList, pid, box, asSupplier) {
     var all = Array.prototype.slice.call(fileList || []);
+    var csvFile = all.filter(function (f) { return /\.csv$/i.test(f.name) || /csv/.test(f.type); })[0];
+    all = all.filter(function (f) { return f !== csvFile; });
     var files = all.filter(function (f) { return /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) || /^image\//.test(f.type); })
       .sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }); });
     var skipped = all.length - files.length;
     if (!files.length) { toast(skipped ? "Those files can't be read here. Export the deck from Canva or PowerPoint as a PDF (or JPG/PNG pages) and drop that in." : "No files", true); return; }
-    var name = null;
+    var name = null, costs = null, supplierName = "";
     if (!pid) {
-      name = prompt("Name for this pre-built proposal:", files[0].name.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").replace(/[_-]+/g, " ").trim());
+      name = prompt(asSupplier || csvFile ? "Name for this supplier deck (e.g. Double Deckers Equipment):" : "Name for this pre-built proposal:",
+        files.length > 1 && /^image\//.test(files[0].type) ? "" : files[0].name.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").replace(/[_-]+/g, " ").trim());
       if (!name) return;
     }
     box = box || $("#tplProgress");
@@ -1821,15 +1859,18 @@
     };
     var pos = 0, saved = 0, title = name, stamp = Date.now().toString(36), needPdf = files.some(function (f) { return !/^image\//.test(f.type); });
     say("getting ready&hellip;");
-    Promise.all([needPdf ? loadPdfJs() : null, hasPropCol()]).then(function (r) {
+    Promise.all([needPdf ? loadPdfJs() : null, hasPropCol(), csvFile ? readCostCsv(csvFile) : null]).then(function (r) {
       if (!r[1]) throw new Error("Run the add-one-off-slides SQL in Supabase first, then try again.");
       var lib = r[0];
+      if (r[2]) { costs = r[2].map; supplierName = r[2].supplier; }
+      if (!pid && (asSupplier || costs) && !supplierName) supplierName = (prompt("Supplier's name (private, only on your dashboard):") || "").trim();
       var getPid = pid ? Promise.all([
           sb.from("proposals").select("title").eq("id", pid).single().then(must),
           sb.from("proposal_slides").select("position").eq("proposal_id", pid).order("position", { ascending: false }).limit(1).then(must)
         ]).then(function (x) { title = x[0].title; pos = x[1].length ? x[1][0].position + 1 : 0; return pid; })
-        : sb.from("proposals").insert({ title: name, is_template: true }).select("id").single().then(function (r) {
+        : sb.from("proposals").insert(Object.assign({ title: name, is_template: true }, supplierName ? { supplier: supplierName } : {})).select("id").single().then(function (r) {
             if (r.error && /is_template/.test(r.error.message || "")) throw new Error("Run the add-prebuilt-proposals SQL in Supabase first, then try again.");
+            if (r.error && /supplier/.test(r.error.message || "")) throw new Error("Run the add-supplier-decks SQL in Supabase first, then try again.");
             return must(r).id;
           });
       return getPid.then(function (id) {
@@ -1841,7 +1882,13 @@
             var n = pos + 1, path = "tpl/" + pid + "/p" + String(n).padStart(3, "0") + "-" + stamp + ".jpg";
             return uploadBlob(SLIDE_BUCKET, path, blob).then(function () {
               return sb.from("slides").insert({ title: nice ? nice.slice(0, 200) : title + " – page " + n, path: path, url: sb.storage.from(SLIDE_BUCKET).getPublicUrl(path).data.publicUrl, proposal_id: pid, sort_order: 0 }).select("id").single().then(must);
-            }).then(function (sl) { return sb.from("proposal_slides").insert({ proposal_id: pid, slide_id: sl.id, position: pos }).then(must); })
+            }).then(function (sl) {
+              var c = costs && fileName ? costs[costKey(fileName)] : null;
+              return sb.from("proposal_slides").insert({ proposal_id: pid, slide_id: sl.id, position: pos }).then(must).then(function () {
+                if (!c) return;
+                return sb.from("slide_costs").upsert({ slide_id: sl.id, supplier: c.supplier || supplierName || null, options: c.options, notes: c.notes || null }).then(must);
+              });
+            })
               .then(function () { pos++; saved++; });
           });
         };
@@ -1924,17 +1971,27 @@
   function fmtNum(n) { return n == null || isNaN(n) ? "" : (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
   function aed(n) { return n == null || isNaN(n) ? "&ndash;" : "AED " + fmtNum(n); }
   function noBudgetTable(e) { return e && /proposal_budget|relation|schema cache/i.test(e.message || ""); }
+  var curSC = {};
+  function supplierCostFields(sc, i) {
+    var o = (sc && sc.options) || [], h = '<div class="price-fields sc-fields" data-sc="' + i + '"><span class="pf-head">&#128274; Supplier cost <span class="pf-cost-head">only you see this</span></span>';
+    for (var k = 0; k < 3; k++) {
+      var r = o[k] || ["", null];
+      h += '<div class="price-row sc-row"><input type="text" maxlength="40" data-scl placeholder="' + (k ? "Option (optional)" : "e.g. Hire, Per day") + '" value="' + esc(r[0] || "") + '"><input type="text" inputmode="decimal" data-scc class="pc" placeholder="Cost AED" value="' + esc(r[1] != null ? fmtNum(+r[1]) : "") + '"></div>';
+    }
+    return h + '<input type="text" data-scn maxlength="200" placeholder="Notes, e.g. min 2-day rental, 50 servings" value="' + esc((sc && sc.notes) || "") + '"></div>';
+  }
   function budgetRows(items, recs) {
     var out = [];
     items.forEach(function (x, si) {
       var pr = GHPDF.parsePrice(x._price), opts = pr.rows.length ? pr.rows : [["", ""]];
       opts.forEach(function (r, k) {
         var rec = recs.filter(function (b) { return b.slide_id === x.id && b.opt === k; })[0] || null;
+        var sc = curSC[x.id], so = sc && sc.options && sc.options[k];
         out.push({ rec: rec, slide: x, si: si, opt: k, label: r[0], amount: r[1],
           item: rec && rec.item != null ? rec.item : x.title + (r[0] ? " \u2013 " + r[0] : ""),
-          description: rec && rec.description || "", times: rec && rec.times != null ? rec.times : (k === 0 ? pr.note : ""),
-          supplier: rec && rec.supplier || "", qty: rec && rec.qty != null ? +rec.qty : 1,
-          cost: rec && rec.unit_cost != null ? +rec.unit_cost : null,
+          description: rec && rec.description || (sc && sc.notes) || "", times: rec && rec.times != null ? rec.times : (k === 0 ? pr.note : ""),
+          supplier: rec && rec.supplier || (sc && sc.supplier) || "", qty: rec && rec.qty != null ? +rec.qty : 1,
+          cost: rec && rec.unit_cost != null ? +rec.unit_cost : (so ? +so[1] : null),
           price: rec && rec.unit_price != null ? +rec.unit_price : toNum(r[1]), priceFromSlide: !(rec && rec.unit_price != null),
           included: rec ? rec.included !== false : k === 0 });
       });
@@ -1982,12 +2039,16 @@
     Promise.all([
       sb.from("proposals").select("*").eq("id", id).maybeSingle(),
       sb.from("proposal_budget").select("*").eq("proposal_id", id).then(function (r) { return r; }, function (e) { return { error: e }; }),
+      sb.from("proposal_slides").select("slide_id,slides(slide_costs(*))").eq("proposal_id", id).then(function (r) { return r; }, function (e) { return { error: e }; }),
       sb.from("proposal_slides").select("slide_id,position,price,slides(" + sc + ")").eq("proposal_id", id).order("position")
         .then(function (r) { if (noPriceCol(r.error)) { hasPrice = false; return sb.from("proposal_slides").select("slide_id,position,slides(" + sc + ")").eq("proposal_id", id).order("position"); } return r; })
         .then(function (r) { return noVideoCol(r.error) ? sb.from("proposal_slides").select("slide_id,position,slides(id,title,url,category)").eq("proposal_id", id).order("position") : r; })
     ]).then(function (res) {
       if (res[0].error) return fail(res[0].error);
       var bres = res.splice(1, 1)[0], hasBudget = !bres.error, recs = hasBudget ? bres.data || [] : [];
+      var scres = res.splice(1, 1)[0], hasSC = !scres.error, SC = {};
+      if (hasSC) (scres.data || []).forEach(function (r) { var c = r.slides && r.slides.slide_costs; c = Array.isArray(c) ? c[0] : c; if (c) SC[r.slide_id] = c; });
+      curSC = SC;
       if (res[1].error) return fail(res[1].error);
       var p = res[0].data;
       if (!p) { app.innerHTML = '<p class="center muted">Proposal not found. <a href="#/proposals">Back</a></p>'; return; }
@@ -1999,25 +2060,27 @@
       var costsFor = function (x) {
         if (!hasBudget) return null;
         var c = [null, null, null];
-        recs.forEach(function (b) { if (b.slide_id === x.id && b.opt != null && b.opt < 3) c[b.opt] = b.unit_cost; });
+        var sc = curSC[x.id]; if (sc && sc.options) sc.options.forEach(function (o, k) { if (k < 3) c[k] = o[1]; });
+        recs.forEach(function (b) { if (b.slide_id === x.id && b.opt != null && b.opt < 3 && b.unit_cost != null) c[b.opt] = b.unit_cost; });
         return c;
       };
       var link = location.origin + "/proposal.html?t=" + p.share_token;
       var restoreY = function () { if (keepY != null) window.scrollTo(0, keepY); };
       var isTpl = !!p.is_template;
-      if (isTpl) propTab = "prebuilt"; else propTab = "client";
+      if (isTpl) propTab = p.supplier ? "supplier" : "prebuilt"; else propTab = "client";
       var pickBar = isTpl && items.length ? '<section class="panel pick-panel" id="pickPanel"><h2>Pick slides for a client</h2>' +
         '<p class="note">Send the whole thing, or tick just the slides you need below and add them to a new proposal or one you&rsquo;ve already started. Slides keep the order they have here.</p>' +
         '<p><button type="button" class="btn primary" id="useWhole">Use the full proposal for a client</button></p>' +
         '<div class="toolbar"><button type="button" class="btn small" id="pickAll">Tick all</button><button type="button" class="btn small" id="pickNone">Untick all</button>' +
         '<span class="count" id="pickCount">0 ticked</span><select id="pickTarget"><option value="__new">Into a new proposal&hellip;</option></select>' +
         '<button type="button" class="btn primary" id="pickGo" disabled>Add ticked slides</button></div></section>' : "";
-      app.innerHTML = '<div class="pagehead"><div><a href="#/proposals" class="small">&larr; ' + (isTpl ? "Pre-built proposals" : "All proposals") + "</a><h1>" + esc(p.title) + "</h1>" + (isTpl ? '<span class="pill hidden">Pre-built</span>' : "") + "</div>" +
+      app.innerHTML = '<div class="pagehead"><div><a href="#/proposals" class="small">&larr; ' + (isTpl ? (p.supplier ? "Supplier decks" : "Pre-built proposals") : "All proposals") + "</a><h1>" + esc(p.title) + "</h1>" + (isTpl ? '<span class="pill hidden">' + (p.supplier ? "Supplier deck &middot; " + esc(p.supplier) : "Pre-built") + "</span>" : "") + "</div>" +
         '<div class="toolbar"><a class="btn" href="#/slides/new?proposal=' + p.id + '" title="A slide made just for this proposal, e.g. tailored decor. It is not saved to your slide library.">+ One-off slide</a><button class="btn" type="button" id="prStd" title="Adds your Cover & Intro slides at the start and Closing slides at the end">+ Opening &amp; thank you pages</button><a class="btn" href="#/slides?add=' + p.id + '">+ Add slides</a><button class="btn primary" type="button" id="pdfBtn">Download PDF</button></div></div>' +
         '<section class="panel"><div class="grid3">' +
         '<label class="field">Proposal name<input type="text" id="prTitle" value="' + esc(p.title) + '"></label>' +
         '<label class="field">Client<input type="text" id="prClient" value="' + esc(p.client || "") + '"></label>' +
         '<label class="field">Event date<input type="date" id="prDate" value="' + esc(p.event_date || "") + '"></label>' +
+        (isTpl && "supplier" in p ? '<label class="field">Supplier <span class="hint">Private. Filled in = this is a supplier deck.</span><input type="text" id="prSupplier" value="' + esc(p.supplier || "") + '"></label>' : "") +
         '<label class="field" style="grid-column:1/-1">Internal notes<textarea id="prNotes">' + esc(p.notes || "") + "</textarea></label></div>" +
         '<br><button class="btn primary" type="button" id="prSave">Save details</button>' +
         ("is_template" in p ? ' <label class="sent-tick' + (isTpl ? " on" : "") + '" style="margin-left:1rem" title="Pre-built proposals sit in their own tab, ready to pick slides from"><input type="checkbox" id="prTpl"' + (isTpl ? " checked" : "") + "><span>Keep as a pre-built proposal</span></label>" : "") + "</section>" +
@@ -2033,7 +2096,7 @@
           return '<div class="slide" data-card="' + i + '">' + (isTpl ? '<label class="pick-box" title="Tick to use this slide"><input type="checkbox" data-pick-slide="' + i + '"></label>' : "") + '<label class="num" title="Type a number to move this slide there"><input type="number" min="1" max="' + items.length + '" value="' + (i + 1) + '" data-pos="' + i + '" aria-label="Position"></label>' +
             '<div class="drag-area" data-drag draggable="true" title="Drag to move"><img loading="lazy" src="' + esc(x.url) + '" alt="" draggable="false"><span class="drag-hint">&#10495; Drag</span></div><div class="slide-meta"><span class="sub">' + (x.video_url ? '<span class="vid-badge" title="Has a video link">&#9654;</span> ' : "") + esc(x.title) + (x.proposal_id ? ' <span class="oneoff-badge" title="' + (x.proposal_id === id ? "Only in this proposal" : "From a pre-built proposal") + '">' + (x.proposal_id === id ? (isTpl ? "Page" : "One-off") : "Pre-built") + "</span>" : "") + "</span>" +
             '<a class="btn small slide-edit" href="#/slides/edit/' + x.id + "?back=" + encodeURIComponent("#/proposals/" + id) + '" title="' + (x.proposal_id ? "Edit this one-off slide" : "Edit this slide. Changes also update it in your slide library and any other proposal using it.") + '">&#9998; Edit slide</a>' +
-            (isTpl ? "" : priceFields(x._price, i, costsFor(x))) +
+            (isTpl ? (p.supplier && hasSC ? supplierCostFields(SC[x.id], i) : "") : priceFields(x._price, i, costsFor(x))) +
             '<span class="tools"><button type="button" data-mv="-1" data-i="' + i + '"' + (i === 0 ? " disabled" : "") + ' title="Move earlier">&larr;</button>' +
             '<button type="button" data-mv="1" data-i="' + i + '"' + (i === items.length - 1 ? " disabled" : "") + ' title="Move later">&rarr;</button>' +
             '<button type="button" class="del" data-rm="' + i + '" title="Remove from proposal">&#10005;</button></span></div></div>';
@@ -2044,7 +2107,9 @@
       if (isTpl) wireDrop($("#tplAddDrop"), $("#tplAddIn"), function (f) { importToPrebuilt(f, id, $("#tplAddProgress")); });
 
       $("#prSave").addEventListener("click", function () {
-        sb.from("proposals").update({ title: val("prTitle") || "Untitled proposal", client: val("prClient"), event_date: val("prDate"), notes: val("prNotes") }).eq("id", id).then(must)
+        var upd = { title: val("prTitle") || "Untitled proposal", client: val("prClient"), event_date: val("prDate"), notes: val("prNotes") };
+        if ($("#prSupplier")) upd.supplier = val("prSupplier") || null;
+        sb.from("proposals").update(upd).eq("id", id).then(must)
           .then(function () { toast("Saved"); viewProposal(id); }).catch(fail);
       });
       if ($("#prTpl")) $("#prTpl").addEventListener("change", function (e) {
@@ -2212,6 +2277,35 @@
           box.querySelectorAll("[data-pc]").forEach(function (inp) { if (document.activeElement !== inp) { var v = c[+inp.getAttribute("data-pc")]; inp.value = v != null ? fmtNum(+v) : ""; } });
         });
       };
+      // Slides from a supplier deck: fill in the cost (and the price at your markup) the first time they're in this proposal.
+      var fillable = function () {
+        return isTpl || !hasBudget ? [] : items.filter(function (x) {
+          var sc = SC[x.id]; return sc && sc.options && sc.options.length && !x._price && !recs.some(function (b) { return b.slide_id === x.id; });
+        });
+      };
+      var fillFromSupplier = function (mk) {
+        var list = fillable(); if (!list.length) return Promise.resolve(0);
+        return list.reduce(function (ch, x) {
+          return ch.then(function () {
+            var sc = SC[x.id], rows = mk == null ? [] : sc.options.map(function (o) { return [o[0] || "Hire", priceWithAmount("", o[1] * (1 + mk / 100))]; });
+            var stored = rows.length ? JSON.stringify({ p: rows, n: "" }) : null;
+            return (stored && hasPrice ? sb.from("proposal_slides").update({ price: stored }).eq("proposal_id", id).eq("slide_id", x.id).then(must).then(function () { x._price = stored; }) : Promise.resolve())
+              .then(function () {
+                return sb.from("proposal_budget").upsert(sc.options.map(function (o, k) {
+                  return { proposal_id: id, slide_id: x.id, opt: k, unit_cost: o[1], supplier: sc.supplier || null, description: sc.notes || null, included: k === 0 };
+                }), { onConflict: "proposal_id,slide_id,opt" }).select("*").then(must).then(function (d) { recs = recs.concat(d); });
+              });
+          });
+        }, Promise.resolve()).then(function () { return list.length; });
+      };
+      if (fillable().length) {
+        var mk0 = defMarkup(), y0 = window.scrollY;
+        fillFromSupplier(mk0).then(function (n) {
+          toast(mk0 == null ? n + " supplier cost" + (n > 1 ? "s" : "") + " added. Set a Default markup in the budget sheet, then use the % boxes to price them." : n + " slide" + (n > 1 ? "s" : "") + " priced from supplier costs at " + fmtNum(mk0) + "% markup");
+          viewProposal(id, y0);
+        }).catch(fail);
+        return;
+      }
       drawBudget();
 
       var savePrices = function (box, target) {
@@ -2230,6 +2324,19 @@
       };
       var grid = $("#prSlides");
       if (grid) grid.addEventListener("change", function (e) {
+        var scBox = e.target.closest("[data-sc]");
+        if (scBox) {
+          var sx2 = items[+scBox.getAttribute("data-sc")], opts = [], bad = false;
+          scBox.querySelectorAll(".sc-row").forEach(function (row) {
+            var l = row.querySelector("[data-scl]").value.trim().slice(0, 40), cv = row.querySelector("[data-scc]").value.trim(), cn = toNum(cv);
+            if (cv && cn == null) bad = true; else if (cn != null) opts.push([l, cn]);
+          });
+          if (bad) { toast("Please type numbers for the costs", true); return; }
+          var sup0 = (SC[sx2.id] && SC[sx2.id].supplier) || p.supplier || null;
+          sb.from("slide_costs").upsert({ slide_id: sx2.id, supplier: sup0, options: opts, notes: scBox.querySelector("[data-scn]").value.trim() || null }).select("*").single().then(must)
+            .then(function (d) { SC[sx2.id] = d; toast("Supplier cost saved (private)"); }).catch(fail);
+          return;
+        }
         var box = e.target.closest("[data-prices]"); if (!box) return;
         if (e.target.hasAttribute("data-pc") || e.target.hasAttribute("data-pm")) {
           // Our private cost and markup: the cost goes to the budget sheet only; a markup works out the client price.
