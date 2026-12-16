@@ -2002,14 +2002,19 @@
 
   function priceFields(stored, i, costs) {
     var pr = GHPDF.parsePrice(stored), rows = pr.rows, h = '<div class="price-fields" data-prices="' + i + '" title="Only shown in this proposal"><span class="pf-head">Prices' + (costs ? ' <span class="pf-cost-head">&#128274; Our cost (only you see this)</span>' : "") + "</span>";
-    for (var k = 0; k < 3; k++) {
-      var r = rows[k] || [["Solo", "Duo", "Trio"][k], ""], miss = r[1] && !r[0];
-      h += '<div class="price-row"><input type="text" maxlength="30" data-pl placeholder="What for? e.g. ' + ["Solo", "Duo", "Trio"][k] + '" value="' + esc(r[0]) + '" aria-label="What price ' + (k + 1) + ' is for"' + (miss ? ' class="need" title="Add what this price is for"' : "") + ">" +
+    var n = Math.min(MAXP, Math.max(3, rows.length, costs ? costs.reduce(function (a, c, j) { return c != null ? j + 1 : a; }, 0) : 0));
+    for (var k = 0; k < n; k++) h += priceRow(rows[k], k, costs);
+    return h + '<button type="button" class="linkbtn pf-add" data-addprice' + (n >= MAXP ? " hidden" : "") + '>+ Add price</button>' +
+      '<textarea data-pn maxlength="200" rows="2" placeholder="Note, e.g. 3 x 45 min sets, 7pm to 11pm" aria-label="Price note">' + esc(pr.note) + "</textarea></div>";
+  }
+  var MAXP = 6;
+  function priceRow(r0, k, costs) {
+      var ex = ["Solo", "Duo", "Trio"][k] || "Extra hour", r = r0 || [k < 3 ? ex : "", ""], miss = r[1] && !r[0], h = "";
+      h += '<div class="price-row"><input type="text" maxlength="30" data-pl placeholder="What for? e.g. ' + ex + '" value="' + esc(r[0]) + '" aria-label="What price ' + (k + 1) + ' is for"' + (miss ? ' class="need" title="Add what this price is for"' : "") + ">" +
         '<input type="text" maxlength="40" data-pa placeholder="' + (k ? "AED (optional)" : "e.g. AED 4,500 + VAT") + '" value="' + esc(r[1]) + '" aria-label="Price ' + (k + 1) + '">' +
         (costs ? '<input type="text" inputmode="decimal" class="pc" data-pc="' + k + '" placeholder="Cost" value="' + esc(costs[k] != null ? fmtNum(costs[k]) : "") + '" aria-label="Our cost for price ' + (k + 1) + ' (private)" title="Your supplier cost. Never shown to the client.">' +
           '<label class="pm" title="Markup: type a % and the price is worked out from your cost"><input type="text" inputmode="decimal" data-pm="' + k + '" placeholder="' + esc(defMarkup() != null ? fmtNum(defMarkup()) : "") + '" value="' + esc(markupOf(costs[k], r[1])) + '" aria-label="Markup % for price ' + (k + 1) + '"><span>%</span></label>' : "") + "</div>";
-    }
-    return h + '<textarea data-pn maxlength="200" rows="2" placeholder="Note, e.g. 3 x 45 min sets, 7pm to 11pm" aria-label="Price note">' + esc(pr.note) + "</textarea></div>";
+      return h;
   }
   function noPriceCol(e) { return e && /price/.test(e.message || ""); }
 
@@ -2125,12 +2130,12 @@
       var stale = recs.filter(function (b) { return b.slide_id && !inProp[b.slide_id]; });
       if (stale.length) { sb.from("proposal_budget").delete().in("id", stale.map(function (b) { return b.id; })).then(function () {}); recs = recs.filter(function (b) { return stale.indexOf(b) < 0; }); }
       var isDeck = !!p.is_template && !!p.supplier && hasSC;
-      var deckCosts = function (x) { var c = [null, null, null], sc = SC[x.id]; if (sc && sc.options) sc.options.forEach(function (o, k) { if (k < 3) c[k] = o[1]; }); return c; };
+      var deckCosts = function (x) { var c = [], sc = SC[x.id]; if (sc && sc.options) sc.options.forEach(function (o, k) { if (k < MAXP) c[k] = o[1]; }); return c; };
       var costsFor = function (x) {
         if (!hasBudget) return null;
-        var c = [null, null, null];
-        var sc = curSC[x.id]; if (sc && sc.options) sc.options.forEach(function (o, k) { if (k < 3) c[k] = o[1]; });
-        recs.forEach(function (b) { if (b.slide_id === x.id && b.opt != null && b.opt < 3 && b.unit_cost != null) c[b.opt] = b.unit_cost; });
+        var c = [];
+        var sc = curSC[x.id]; if (sc && sc.options) sc.options.forEach(function (o, k) { if (k < MAXP) c[k] = o[1]; });
+        recs.forEach(function (b) { if (b.slide_id === x.id && b.opt != null && b.opt < MAXP && b.unit_cost != null) c[b.opt] = b.unit_cost; });
         return c;
       };
       var link = location.origin + "/proposal.html?t=" + p.share_token;
@@ -2504,6 +2509,16 @@
         saveOrder().then(function () { toast("Moved to " + (to + 1)); viewProposal(id, y); }).catch(function (err) { busy = false; fail(err); viewProposal(id, y); });
       }
       if (grid) grid.addEventListener("click", function (e) {
+        var addP = e.target.closest("[data-addprice]");
+        if (addP) {
+          var pbox = addP.closest("[data-prices]"), nrow = pbox.querySelectorAll(".price-row").length;
+          if (nrow >= MAXP) return;
+          var tmp = document.createElement("div"); tmp.innerHTML = priceRow(null, nrow, pbox.querySelector("[data-pc]") ? [] : null);
+          addP.parentNode.insertBefore(tmp.firstChild, addP);
+          if (nrow + 1 >= MAXP) addP.hidden = true;
+          pbox.querySelectorAll(".price-row")[nrow].querySelector("[data-pl]").focus();
+          return;
+        }
         var b = e.target.closest("button"); if (!b || b.disabled || busy) return;
         if (b.hasAttribute("data-rm")) {
           var gone = items[+b.getAttribute("data-rm")];

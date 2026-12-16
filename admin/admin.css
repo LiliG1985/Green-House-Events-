@@ -371,3 +371,4 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .se-left-mode .hint{margin-right:.3rem}
 .se-left-mode button{background:transparent;border:1px solid rgba(201,168,76,.45);color:inherit;padding:.35rem .8rem;font:inherit;font-size:.8rem;cursor:pointer;border-radius:2px}
 .se-left-mode button.on{background:var(--gold);color:#0a1f18;border-color:var(--gold)}
+.pf-add{display:inline-block;margin:.15rem 0 .45rem;font-size:.82rem}

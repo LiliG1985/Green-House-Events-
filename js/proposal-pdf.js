@@ -37,13 +37,13 @@
     });
   }
 
-  // Stored as JSON {p: [[label, amount], ...up to 3], n: "note"}; older forms: a bare array, or plain text as one amount.
+  // Stored as JSON {p: [[label, amount], ...up to 6], n: "note"}; older forms: a bare array, or plain text as one amount.
   function parsePrice(v) {
     var out = { rows: [], note: "" }, o = v;
     if (!v) return out;
     if (typeof v === "string") { try { o = JSON.parse(v); } catch (err) { o = [["", v]]; } }
     var rows = Array.isArray(o) ? o : (o && o.p) || [];
-    out.rows = rows.filter(function (r) { return r && r[1]; }).slice(0, 3).map(function (r) { return [String(r[0] || "").slice(0, 30), String(r[1]).slice(0, 40)]; });
+    out.rows = rows.filter(function (r) { return r && r[1]; }).slice(0, 6).map(function (r) { return [String(r[0] || "").slice(0, 30), String(r[1]).slice(0, 40)]; });
     out.note = (!Array.isArray(o) && o && o.n) ? String(o.n).slice(0, 200) : "";
     if (typeof o !== "object") out.rows = [["", String(v).slice(0, 40)]];
     return out;
