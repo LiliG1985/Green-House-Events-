@@ -29,7 +29,8 @@
         .vid::before { content: ""; border-left: calc(var(--u) * 11) solid currentColor; border-top: calc(var(--u) * 6) solid transparent; border-bottom: calc(var(--u) * 6) solid transparent; }
         .vid:hover { background: rgba(201,168,76,0.18); }
         .prices::before { content: ""; display: block; width: calc(var(--u) * 56); height: 2px; background: #c9a84c; margin-bottom: calc(var(--u) * 12); }
-        .prow { display: flex; justify-content: space-between; align-items: baseline; height: calc(var(--u) * 44); line-height: calc(var(--u) * 44); }
+        .prow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: calc(var(--u) * 24); min-height: calc(var(--u) * 44); padding: calc(var(--u) * 9) 0; box-sizing: border-box; line-height: 1.15; }
+        .prow .pa { margin-left: auto; text-align: right; }
         .prow + .prow { border-top: 1px solid rgba(201,168,76,0.3); }
         .prow .pl { color: #c9a84c; font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: calc(var(--u) * 14); letter-spacing: calc(var(--u) * 3); text-transform: uppercase; }
         .prow .pa { color: #f6efde; font-family: 'Times New Roman', Times, serif; font-size: calc(var(--u) * 25); }
@@ -42,6 +43,7 @@
         .cap-strip .prices { display: flex; flex-wrap: wrap; }
         .cap-strip .prices::before { display: none; }
         .cap-strip .prow { flex-direction: column; justify-content: center; height: auto; line-height: 1.15; gap: calc(var(--u) * 8); padding: 0 calc(var(--u) * 45); border-left: 1px solid rgba(201,168,76,0.45); }
+        .cap-strip .prow .pa { margin-left: 0; text-align: left; }
         .cap-strip .prow + .prow { border-top: 0; }
         .cap-strip .prices:first-child .prow:first-child { border-left: 0; padding-left: 0; }
         .cap-strip .prow .pa { font-size: calc(var(--u) * 32); }
@@ -76,7 +78,7 @@
 
     <script src="/js/supabase.js"></script>
     <script src="/js/gh-db.js"></script>
-    <script src="/js/proposal-pdf.js?v=12"></script>
+    <script src="/js/proposal-pdf.js?v=13"></script>
     <script>
     (function () {
         var token = new URLSearchParams(location.search).get("t") || "";

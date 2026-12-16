@@ -56,9 +56,19 @@
   function layout(doc, pr, videos) {
     var rows = pr.rows, lines = [];
     if (pr.note) { doc.setFont("times", "italic"); doc.setFontSize(21); lines = doc.splitTextToSize(pr.note, R - L); }
-    var priceH = rows.length ? rows.length * 44 + 14 : 0, noteH = lines.length ? lines.length * 26 + (rows.length ? 8 : 0) : 0,
+    // A row whose label and amount won't fit side by side gets two lines: label, then the amount (wrapped if long).
+    var rowLines = rows.map(function (r) {
+      doc.setFont("times", "normal"); doc.setFontSize(25);
+      var aw = doc.getTextWidth(r[1]), lw = 0;
+      if (r[0]) { doc.setFont("helvetica", "bold"); doc.setFontSize(14); lw = doc.getTextWidth(r[0].toUpperCase()) + r[0].length * 3; }
+      if (lw + aw + 24 <= R - L) return null;
+      doc.setFont("times", "normal"); doc.setFontSize(25);
+      return doc.splitTextToSize(r[1], R - L);
+    });
+    var rowHs = rowLines.map(function (ls) { return ls ? 42 + ls.length * 30 : 44; });
+    var priceH = rows.length ? rowHs.reduce(function (a, b) { return a + b; }, 0) + 14 : 0, noteH = lines.length ? lines.length * 26 + (rows.length ? 8 : 0) : 0,
         vidH = videos.length ? 32 + (priceH || noteH ? 22 : 0) : 0;
-    return { lines: lines, priceH: priceH, vidH: vidH, blockH: vidH + priceH + noteH };
+    return { lines: lines, rowLines: rowLines, rowHs: rowHs, priceH: priceH, vidH: vidH, blockH: vidH + priceH + noteH };
   }
   function caption(doc, pr, videos, lay) {
     var rows = pr.rows, rowH = 44, pillH = 32, lines = lay.lines, priceH = lay.priceH, vidH = lay.vidH, blockH = lay.blockH, bottom = H - 40, y;
@@ -83,12 +93,15 @@
     if (rows.length) {
       doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(2); doc.line(L, y, L + 56, y);
       y += 14;
+      var ry = y;
       rows.forEach(function (r, i) {
-        var base = y + i * rowH + 29;
-        if (i) { alpha(doc, 0.3); doc.setLineWidth(1); doc.line(L, y + i * rowH, R, y + i * rowH); alpha(doc, 1); }
+        var two = lay.rowLines && lay.rowLines[i], base = ry + 29;
+        if (i) { alpha(doc, 0.3); doc.setLineWidth(1); doc.line(L, ry, R, ry); alpha(doc, 1); }
         if (r[0]) { doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(GOLD[0], GOLD[1], GOLD[2]); doc.text(r[0].toUpperCase(), L, base - 1, { charSpace: 3 }); }
         doc.setFont("times", "normal"); doc.setFontSize(25); doc.setTextColor(IVORY[0], IVORY[1], IVORY[2]);
-        if (r[0]) doc.text(r[1], R - doc.getTextWidth(r[1]), base); else doc.text(r[1], L, base);
+        if (two) two.forEach(function (l, k) { var by = ry + (r[0] ? 56 : 26) + k * 30; if (r[0]) doc.text(l, R - doc.getTextWidth(l), by); else doc.text(l, L, by); });
+        else if (r[0]) doc.text(r[1], R - doc.getTextWidth(r[1]), base); else doc.text(r[1], L, base);
+        ry += lay.rowHs ? lay.rowHs[i] : rowH;
       });
       y += priceH - 14 + 8;
     }
