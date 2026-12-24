@@ -116,14 +116,37 @@
     });
   }
   function afterLogin() {
-    sb.from("admins").select("email").limit(1).then(function (r) {
-      if (r.error || !r.data || !r.data.length) {
+    // Access is granted either by the original admins list or by a row in app_users
+    // (owner, accounts or account manager). Either way the database rules still
+    // decide what this person can actually see.
+    var email = (session && session.user && session.user.email || "").toLowerCase();
+    Promise.all([
+      sb.from("admins").select("email").limit(1),
+      sb.from("app_users").select("email,role").eq("email", email).maybeSingle()
+    ]).then(function (r) {
+      var isAdmin = !r[0].error && r[0].data && r[0].data.length;
+      var appUser = !r[1].error && r[1].data;
+      if (!isAdmin && !appUser) {
         sb.auth.signOut().then(function () { session = null; renderLogin("This account doesn't have dashboard access.", true); });
         return;
       }
-      showChrome(true); refreshBadge();
+      showChrome(true); refreshBadge(); setupFinance();
       if (!location.hash || location.hash === "#/" || location.hash === "#/login") location.hash = "#/artists"; else route();
     });
+  }
+
+  // Hands the Accounts module the bits it needs, then shows its nav.
+  function setupFinance() {
+    if (!window.GHFinance) return;
+    GHFinance.init({ sb: sb, app: app, esc: esc, toast: toast, fail: fail, must: must, fmtDate: fmtDate })
+      .then(function () {
+        var nav = document.getElementById("finNav");
+        if (nav && GHFinance.role()) nav.hidden = false;
+        var r = GHFinance.role();
+        var teamLink = document.querySelector('.topnav a[data-nav="team"]');
+        if (teamLink) teamLink.hidden = !(r === "owner" || r === "accounts");
+      })
+      .catch(function () { });
   }
   document.getElementById("signOutBtn").addEventListener("click", function () {
     sb.auth.signOut().then(function () { session = null; location.hash = "#/login"; renderLogin("You're signed out."); });
@@ -162,6 +185,7 @@
     if (h[0] === "crew" && h[1]) return viewCrewPerson(h[1] === "new" ? null : h[1]);
     if (h[0] === "crew") return viewCrew();
     if (h[0] === "password") return viewPassword();
+    if (window.GHFinance && GHFinance.handles(h[0])) return GHFinance.route(h);
     return viewArtists();
   }
   window.addEventListener("hashchange", route);

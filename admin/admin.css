@@ -372,3 +372,47 @@ table.budget .del { background: none; border: 0; color: var(--danger); cursor: p
 .se-left-mode button{background:transparent;border:1px solid rgba(201,168,76,.45);color:inherit;padding:.35rem .8rem;font:inherit;font-size:.8rem;cursor:pointer;border-radius:2px}
 .se-left-mode button.on{background:var(--gold);color:#0a1f18;border-color:var(--gold)}
 .pf-add{display:inline-block;margin:.15rem 0 .45rem;font-size:.82rem}
+
+/* ---------- Accounts: P&L, events, invoices, cash flow ---------- */
+.navgroup { display: contents; }
+.topnav .navgroup a:first-child { border-left: 1px solid var(--line); padding-left: 0.9rem; margin-left: 0.3rem; }
+
+.fin-tiles { display: grid; gap: 0.7rem; margin: 0 0 1.4rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.fin-tile { background: var(--panel); border: 1px solid var(--line); padding: 0.85rem 1rem;
+  display: flex; flex-direction: column; gap: 0.3rem; }
+.fin-tile .ft-l { font-size: 0.68rem; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; }
+.fin-tile .ft-v { font-size: 1.4rem; font-weight: 700; color: var(--text);
+  font-variant-numeric: tabular-nums; line-height: 1.15; }
+.fin-tile.good .ft-v { color: var(--ok); }
+.fin-tile.warn .ft-v { color: var(--danger); }
+
+.fin-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -0.3rem; padding: 0 0.3rem; }
+table.fin { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+table.fin th, table.fin td { padding: 0.55rem 0.6rem; text-align: left;
+  border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+table.fin thead th { font-size: 0.68rem; letter-spacing: 1.1px; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; }
+table.fin tfoot th { border-top: 1px solid var(--gold); border-bottom: none;
+  font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+table.fin .r { text-align: right; font-variant-numeric: tabular-nums; }
+table.fin .warn { color: var(--danger); }
+table.fin .out { color: var(--gold); }
+table.fin tr.click { cursor: pointer; }
+table.fin tr.click:hover { background: var(--panel-2); }
+table.fin td input, table.fin td select { width: 100%; min-width: 7rem; padding: 0.3rem 0.45rem;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+table.fin td input.num { min-width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+.budget-sum { margin-top: 0.9rem; color: var(--muted); font-size: 0.88rem; }
+.budget-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.pill.st-confirmed, .pill.st-delivered, .pill.st-invoiced { border-color: rgba(127,207,164,0.5); color: var(--ok); }
+.pill.st-cancelled { border-color: rgba(224,112,106,0.5); color: var(--danger); }
+
+@media (max-width: 760px) {
+  .fin-tiles { grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); }
+  .fin-tile .ft-v { font-size: 1.12rem; }
+  table.fin { font-size: 0.8rem; }
+}

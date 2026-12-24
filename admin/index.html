@@ -7,7 +7,7 @@
     <title>Dashboard | Greenhouse Events</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin/admin.css?v=sup8">
+    <link rel="stylesheet" href="/admin/admin.css?v=fin1">
 </head>
 <body>
     <header class="topbar" id="topbar" hidden>
@@ -20,6 +20,14 @@
             <a href="#/suppliers" data-nav="suppliers">Suppliers</a>
             <a href="#/slides" data-nav="slides">Slides</a>
             <a href="#/proposals" data-nav="proposals">Proposals</a>
+            <span class="navgroup" id="finNav" hidden>
+                <a href="#/pl" data-nav="pl">P&amp;L</a>
+                <a href="#/events" data-nav="events">Events</a>
+                <a href="#/invoices" data-nav="invoices">Invoices</a>
+                <a href="#/bills" data-nav="bills">Bills</a>
+                <a href="#/cashflow" data-nav="cashflow">Cash flow</a>
+                <a href="#/team" data-nav="team" hidden>Team</a>
+            </span>
             <a href="/talent.html" target="_blank" rel="noopener">View website &#8599;</a>
         </nav>
         <div class="topuser">
@@ -35,6 +43,7 @@
     <script src="/js/gh-db.js"></script>
     <script src="/js/proposal-pdf.js?v=13"></script>
     <script src="/admin/slide-editor.js?v=15"></script>
-    <script src="/admin/admin.js?v=sup7"></script>
+    <script src="/admin/finance.js?v=1"></script>
+    <script src="/admin/admin.js?v=fin1"></script>
 </body>
 </html>
