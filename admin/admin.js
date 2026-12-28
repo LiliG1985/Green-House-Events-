@@ -251,6 +251,10 @@
   // ---------- artist editor ----------
   function viewArtist(id) {
     app.innerHTML = '<p class="muted center">Loading&hellip;</p>';
+    // Opened from a slide? Offer a way straight back to it when the profile is done.
+    var backTo = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || "#/artists";
+    if (backTo.charAt(0) !== "#") backTo = "#/artists";
+    var backLabel = backTo === "#/artists" ? "All artists" : (backTo.indexOf("#/slides") === 0 ? "Back to slides" : "Back");
     var load = id ? Promise.all([
       sb.from("artists").select("*").eq("id", id).maybeSingle(),
       sb.from("artist_private").select("*").eq("artist_id", id).maybeSingle(),
@@ -281,7 +285,7 @@
         '<option value="__new">+ New group&hellip;</option>';
     };
     app.innerHTML =
-      '<div class="pagehead"><div><a href="#/artists" class="small">&larr; All artists</a><h1>' + (id ? esc(a.name) : "Add artist") + "</h1>" +
+      '<div class="pagehead"><div><a href="' + esc(backTo) + '" class="small">&larr; ' + esc(backLabel) + '</a><h1>' + (id ? esc(a.name) : "Add artist") + "</h1>" +
       (id ? '<span class="pill ' + (a.published ? "live" : "hidden") + '">' + (a.published ? "Live on website" : "Hidden") + "</span>" : "") + "</div></div>" +
 
       '<form id="artistForm" autocomplete="off">' +
@@ -1736,7 +1740,8 @@
           return chain;
         })
         .then(function () { return first ? sb.from("artists").update({ cover_url: first }).eq("id", artistId).then(must) : null; })
-        .then(function () { return sb.from("slides").update({ artist_id: artistId }).eq("id", slideId).then(must); });
+        .then(function () { return sb.from("slides").update({ artist_id: artistId }).eq("id", slideId).then(must); })
+        .then(function () { return artistId; });
     }
     // Act list for the "+ Link act" picker. Loaded once, then reused.
     var actOpts = null;
@@ -1782,8 +1787,13 @@
           var name = prompt("Name for the new act:", sx.title || "");
           if (!name || !name.trim()) { sel.value = ""; return; }
           sel.disabled = true;
+          var backHash = location.hash || "#/slides";
           newActFromSlide(slideId, name.trim())
-            .then(function () { actOpts = null; toast("Act created from the slide and linked. It stays hidden until you switch it on."); return load(); })
+            .then(function (newId) {
+              actOpts = null;
+              toast("Act created from the slide and linked. Finish the profile, then head back to your slides.");
+              location.hash = "#/artists/" + newId + "?back=" + encodeURIComponent(backHash);
+            })
             .catch(function (err) { sel.disabled = false; sel.value = ""; fail(err); });
           return;
         }
