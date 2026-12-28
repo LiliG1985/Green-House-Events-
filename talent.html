@@ -230,7 +230,8 @@
         }
 
         /* --- RAMADAN & ARABIC ENTERTAINMENT --- */
-        .cat-section.cat-section--ramadan, .cat-section.cat-section--magicians, .cat-section.cat-section--kids, .cat-section.cat-section--specialist, .cat-section.cat-section--dancers, .cat-section.cat-section--mcs, .cat-section.cat-section--hostesses { display: block; }
+        .cat-section.cat-section--ramadan, .cat-section.cat-section--magicians, .cat-section.cat-section--kids, .cat-section.cat-section--mascots, .cat-section.cat-section--specialist, .cat-section.cat-section--dancers, .cat-section.cat-section--mcs, .cat-section.cat-section--hostesses { display: block; }
+        .cat-section[hidden], #catNav a[hidden], #catMoreMenu a[hidden] { display: none !important; }
         .ram-anchor { display: block; position: relative; top: -9rem; visibility: hidden; }
         .ram-subhead, .instrumental-subhead { scroll-margin-top: 11.5rem; }
         .ram-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.6rem 0 0.4rem; }
@@ -949,6 +950,7 @@
         <a href="#hostesses">Hostesses</a>
         <a href="#magicians">Magicians</a>
         <a href="#kids">Kids</a>
+        <a href="#mascots">Mascots</a>
         <a href="#ramadan">Ramadan</a>
     </nav>
     <div class="cat-more" id="catMore">
@@ -967,6 +969,7 @@
             <a href="contact.html?service=Entertainment&amp;act=Stationed%20Acts">Stationed Acts</a>
             <a href="#spec-fire">Fire &amp; L.E.D Shows</a>
             <a href="#kids">Children's</a>
+            <a href="#mascots">Mascots</a>
             <h4>Atmosphere &amp; Media</h4>
             <a href="#hostesses">Hostesses &amp; Promotional Staff</a>
             <a href="#mcs">Emcee</a>
@@ -4146,6 +4149,10 @@
 </div>
   </div>
 </section>
+<section class="cat-section cat-section--mascots" id="mascots" hidden>
+  <h2>Mascots</h2>
+  <p>Costume characters and brand mascots to meet, greet and pose for photos at family days, brand activations, malls and celebrations.</p>
+</section>
 <section class="cat-section cat-section--ramadan" id="ramadan">
   <span id="arabic-entertainment" class="ram-anchor" aria-hidden="true"></span>
   <h2>Ramadan &amp; Arabic Entertainment</h2>
@@ -4994,7 +5001,7 @@
 
 <script src="/js/supabase.js" defer></script>
 <script src="/js/gh-db.js" defer></script>
-<script src="/js/talent-live.js?v=8" defer></script>
+<script src="/js/talent-live.js?v=9" defer></script>
 <script src="/js/shortlist.js?v=2" defer></script>
 <script src="js/wa-float.js?v=3" defer></script>
 </body>

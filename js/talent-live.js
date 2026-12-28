@@ -241,6 +241,8 @@
           var items = byCat[section.id] || [];
           renderSection(section, items);
           section.hidden = !items.length;
+          // No acts in a category yet: hide its menu links too.
+          Array.prototype.forEach.call(document.querySelectorAll('#catNav a[href="#' + section.id + '"], #catMoreMenu a[href="#' + section.id + '"]'), function (l) { l.hidden = section.hidden; });
         });
         wireSlides(document);
         document.addEventListener("click", function (e) {

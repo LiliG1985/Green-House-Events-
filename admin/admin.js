@@ -7,7 +7,7 @@
   var CATEGORIES = [
     ["djs", "DJs"], ["singers", "Singers"], ["bands", "Live Bands"], ["instrumental", "Instrumentalists"],
     ["specialist", "Specialist Acts"], ["dancers", "Dancers"], ["mcs", "Emcees"], ["hostesses", "Hostesses & Promo Staff"],
-    ["magicians", "Magicians & Mentalists"], ["kids", "Children's Entertainment"], ["ramadan", "Ramadan & Arabic"]
+    ["magicians", "Magicians & Mentalists"], ["kids", "Children's Entertainment"], ["mascots", "Mascots"], ["ramadan", "Ramadan & Arabic"]
   ];
   // Ready-made groups offered for each category (artists already in the database add their own groups too).
   var GROUP_PRESETS = {
@@ -22,6 +22,7 @@
     mcs: ["Corporate Emcees", "Arabic & Bilingual", "Quiz Hosts", "Game Show & Bingo Hosts", "Comedians"],
     hostesses: ["Event Hostesses", "Promo Staff", "Themed Hostesses", "Brand Ambassadors"],
     magicians: ["Close-up Magic", "Stage Illusion", "Mentalists", "Hypnotists"],
+    mascots: ["Costume Characters", "Brand Mascots", "Inflatable Mascots", "Walkabout Characters"],
     kids: ["Magic Shows", "Face Painting", "Balloon Twisting", "Science Shows", "Characters", "Puppet & Bubble Shows", "Workshops & Crafts"],
     ramadan: ["Arabic Bands & Duos", "Arabic Singers", "Oud", "Qanun", "Percussion", "Harp", "Violin", "Flute", "Live Artists", "Sand Artists", "Calligraphers", "Cultural Activations", "Cultural Dance"]
   };
@@ -31,7 +32,7 @@
     "DJ": "djs", "Singer / Vocalist": "singers", "Live Band / Duo": "bands", "Instrumentalist": "instrumental",
     "Arabic Musician": "ramadan", "Specialist / Circus Act": "specialist", "Roaming Performer": "specialist",
     "Dancer / Dance Crew": "dancers", "MC / Emcee": "mcs", "Hostess / Promotional Staff": "hostesses", "Magician / Mentalist": "magicians",
-    "Children's Entertainer": "kids", "Live Artist": "specialist"
+    "Children's Entertainer": "kids", "Mascot Performer": "mascots", "Live Artist": "specialist"
   };
   var STATUSES = ["new", "shortlisted", "approved", "declined"];
   var PHOTO_BUCKET = "artists", APP_BUCKET = "applications";
