@@ -251,10 +251,6 @@
   // ---------- artist editor ----------
   function viewArtist(id) {
     app.innerHTML = '<p class="muted center">Loading&hellip;</p>';
-    // Opened from a slide? Offer a way straight back to it when the profile is done.
-    var backTo = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || "#/artists";
-    if (backTo.charAt(0) !== "#") backTo = "#/artists";
-    var backLabel = backTo === "#/artists" ? "All artists" : (backTo.indexOf("#/slides") === 0 ? "Back to slides" : "Back");
     var load = id ? Promise.all([
       sb.from("artists").select("*").eq("id", id).maybeSingle(),
       sb.from("artist_private").select("*").eq("artist_id", id).maybeSingle(),
@@ -275,6 +271,10 @@
   }
 
   function drawArtist(id, a, p, photos, groups) {
+    // Opened from a slide? Offer a way straight back to it when the profile is done.
+    var backTo = new URLSearchParams(location.hash.split("?")[1] || "").get("back") || "#/artists";
+    if (backTo.charAt(0) !== "#") backTo = "#/artists";
+    var backLabel = backTo === "#/artists" ? "All artists" : (backTo.indexOf("#/slides") === 0 ? "Back to slides" : "Back");
     var sgNames = function (cat) {
       var all = {}; (GROUP_PRESETS[cat] || []).forEach(function (g) { all[g] = 1; }); Object.keys(groups[cat] || {}).forEach(function (g) { all[g] = 1; });
       return Object.keys(all).sort(function (x, y) { return x.localeCompare(y); });
