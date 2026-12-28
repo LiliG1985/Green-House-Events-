@@ -710,12 +710,23 @@
         if (!c.error && c.data && c.data[0]) { slot.innerHTML = '<a class="btn primary" href="#/suppliers/' + c.data[0].id + '">Open on supplier list</a>'; return; }
         slot.innerHTML = '<button class="btn primary" type="button" id="toSupBtn">Add to supplier list</button>';
         $("#toSupBtn").addEventListener("click", function () { addSupplierFromApplication(x, this); });
+        // Applied under the wrong type? Offer Crew & Staff as well.
+        sb.from("crew").select("id").eq("application_id", x.id).limit(1).then(function (c2) {
+          if (!c2.error && c2.data && c2.data[0]) { slot.insertAdjacentHTML("beforeend", ' <a class="btn" href="#/crew/' + c2.data[0].id + '">Open on Crew &amp; Staff</a>'); return; }
+          slot.insertAdjacentHTML("beforeend", ' <button class="btn" type="button" id="toCrewAlt">Add to Crew &amp; Staff instead</button>');
+          $("#toCrewAlt").addEventListener("click", function () { addCrewFromApplication(x, this); });
+        });
       });
       if (!isSup) sb.from("crew").select("id").eq("application_id", x.id).limit(1).then(function (c) {
         var slot = $("#crewLinkSlot"); if (!slot) return;
         if (!c.error && c.data && c.data[0]) { slot.innerHTML = '<a class="btn' + (isCrew ? " primary" : "") + '" href="#/crew/' + c.data[0].id + '">Open on Crew &amp; Staff</a>'; return; }
         slot.innerHTML = '<button class="btn' + (isCrew ? " primary" : "") + '" type="button" id="toCrewBtn" title="Adds them to your private Crew &amp; Staff roster (freelance performers, dancers, circus artists and event crew). Never shown on the website.">' + (isCrew ? "Add to crew roster" : "Add to freelance Crew &amp; Staff") + "</button>";
         $("#toCrewBtn").addEventListener("click", function () { addCrewFromApplication(x, this); });
+        if (isCrew) sb.from("suppliers").select("id").eq("application_id", x.id).limit(1).then(function (c2) {
+          if (!c2.error && c2.data && c2.data[0]) { slot.insertAdjacentHTML("beforeend", ' <a class="btn" href="#/suppliers/' + c2.data[0].id + '">Open on supplier list</a>'); return; }
+          slot.insertAdjacentHTML("beforeend", ' <button class="btn" type="button" id="toSupAlt">Add to supplier list instead</button>');
+          $("#toSupAlt").addEventListener("click", function () { addSupplierFromApplication(x, this); });
+        });
       });
     });
   }
@@ -972,7 +983,7 @@
             '<textarea id="cWelcomeText" rows="4">' + esc(crewWelcomeText(p)) + '</textarea><a class="btn primary" id="cWelcomeBtn" href="#" target="_blank" rel="noopener">' + (p.welcomed_at ? "Send again on WhatsApp" : "Send welcome on WhatsApp") + "</a>" +
             '<p class="welcome-status">' + (p.welcomed_at ? "&#10003; Introduction made: welcome sent on " + fmtDate(p.welcomed_at) + ' &middot; <a href="#" id="cWelcomeUndo">Mark as not sent</a>' : 'Not sent yet. <a href="#" id="cWelcomeMark">Mark as sent</a> (if you messaged them another way)') + "</p>"
             : '<p class="muted small">Add a phone number above and save to send them a welcome on WhatsApp.</p>') + "</div></section>" : "") +
-        '<div class="actions"><button class="btn primary" type="button" id="cSave">' + (id ? "Save" : "Add to roster") + '</button><span class="spacer"></span>' + (id ? '<button class="btn danger" type="button" id="cDelete">Delete</button>' : "") + "</div>";
+        '<div class="actions"><button class="btn primary" type="button" id="cSave">' + (id ? "Save" : "Add to roster") + '</button><span class="spacer"></span>' + (id ? '<button class="btn" type="button" id="cToSup" title="Wrong list? Moves them, with their details and photo, to Suppliers">Move to supplier list</button><button class="btn danger" type="button" id="cDelete">Delete</button>' : "") + "</div>";
 
       if (p.photo_path) signAll([p.photo_path]).then(function (u) { var s = u[p.photo_path]; $("#cPhotoBox").innerHTML = s ? '<img src="' + esc(s) + '" alt="">' : '<p class="muted">Photo unavailable</p>'; });
       var cMark = function (on) {
@@ -1035,6 +1046,7 @@
           if (id) viewCrewPerson(id); else location.hash = "#/crew/" + cid;
         }).catch(function (e) { fail(e); btn.disabled = false; btn.textContent = id ? "Save" : "Add to roster"; });
       });
+      if ($("#cToSup")) $("#cToSup").addEventListener("click", function () { moveCrewToSupplier(p, this); });
       if ($("#cDelete")) $("#cDelete").addEventListener("click", function () {
         if (!confirm("Delete " + (p.full_name || "this person") + " from the roster, with their photo and CV? This can't be undone.")) return;
         var files = [p.photo_path, p.cv_path].filter(function (x) { return x && /^crew\//.test(x); });
@@ -1380,7 +1392,7 @@
             g[1].map(function (s) { return '<label><input type="checkbox" data-svc value="' + esc(s) + '"' + (have.indexOf(s) >= 0 ? " checked" : "") + "> " + esc(s) + "</label>"; }).join("") + "</div></details>";
         }).join("") + "</div>" +
         '<label class="field" style="margin-top:1rem">Anything else they offer <span class="hint">One per line</span><textarea id="s_other_services" rows="4">' + esc([p.other_services || ""].concat(extraKnown).filter(Boolean).join("\n")) + "</textarea></label></section>" +
-        '<div class="actions"><button class="btn primary" type="button" id="sSave">' + (id ? "Save" : "Add to supplier list") + '</button><span class="spacer"></span>' + (id ? '<button class="btn danger" type="button" id="sDelete">Delete</button>' : "") + "</div>";
+        '<div class="actions"><button class="btn primary" type="button" id="sSave">' + (id ? "Save" : "Add to supplier list") + '</button><span class="spacer"></span>' + (id ? '<button class="btn" type="button" id="sToCrew" title="Wrong list? Moves them, with their details and photo, to Crew &amp; Staff">Move to freelance Crew &amp; Staff</button><button class="btn danger" type="button" id="sDelete">Delete</button>' : "") + "</div>";
 
       if (p.photo_path) signAll([p.photo_path]).then(function (u) { var s = u[p.photo_path]; $("#sPhotoBox").innerHTML = s ? '<img src="' + esc(s) + '" alt="">' : '<p class="muted">Unavailable</p>'; });
       $("#sPhoto").addEventListener("change", function (e) {
@@ -1408,6 +1420,7 @@
           if (id) viewSupplier(id); else location.hash = "#/suppliers/" + sid;
         }).catch(function (e) { fail(e); btn.disabled = false; btn.textContent = id ? "Save" : "Add to supplier list"; });
       });
+      if ($("#sToCrew")) $("#sToCrew").addEventListener("click", function () { moveSupplierToCrew(p, this); });
       if ($("#sDelete")) $("#sDelete").addEventListener("click", function () {
         if (!confirm("Delete " + (p.company || "this supplier") + " from your list? This can't be undone.")) return;
         (p.photo_path && /^suppliers\//.test(p.photo_path) ? sb.storage.from(APP_BUCKET).remove([p.photo_path]) : Promise.resolve())
@@ -1415,6 +1428,51 @@
           .then(function () { toast("Deleted"); location.hash = "#/suppliers"; }).catch(fail);
       });
     });
+  }
+
+  // Put on the wrong list? These move a record between Suppliers and Crew & Staff,
+  // carrying its details and photo, then remove it from the list it was on.
+  var SUP_TO_CREW_STATUS = { approved: "active", preferred: "active", inactive: "inactive", do_not_use: "do_not_use" };
+  var CREW_TO_SUP_STATUS = { active: "approved", inactive: "inactive", do_not_use: "do_not_use" };
+  function joinNotes() { return Array.prototype.filter.call(arguments, function (x) { return x && String(x).trim(); }).join("\n\n") || null; }
+  function moveRecord(o) {
+    // o: { from, to, row, photo, folder, back, label, btn, btnText }
+    var nid;
+    o.btn.disabled = true; o.btn.textContent = "Moving...";
+    return sb.from(o.to).insert(o.row).select("id").single().then(must).then(function (r) {
+      nid = r.id;
+      if (!o.photo) return null;
+      var dest = o.folder + "/" + nid + "/photo.jpg";
+      return sb.storage.from(APP_BUCKET).download(o.photo).then(must).then(function (blob) { return uploadBlob(APP_BUCKET, dest, blob); })
+        .then(function () { return sb.from(o.to).update({ photo_path: dest }).eq("id", nid).then(must); })
+        .catch(function (e) { console.warn("Photo not copied", e); });
+    }).then(function () { return sb.from(o.from).delete().eq("id", o.oldId).then(must); })
+      .then(function () {
+        if (o.photo && /^(crew|suppliers)\//.test(o.photo)) sb.storage.from(APP_BUCKET).remove([o.photo]);
+        toast("Moved to " + o.label); location.hash = o.back + nid;
+      })
+      .catch(function (e) { fail(e); o.btn.disabled = false; o.btn.textContent = o.btnText; });
+  }
+  function moveSupplierToCrew(p, btn) {
+    var name = p.contact_name || p.company;
+    if (!confirm("Move " + name + " to freelance Crew & Staff? They'll come off the supplier list.")) return;
+    var row = { full_name: name, kind: "freelancer", status: SUP_TO_CREW_STATUS[p.status] || "potential",
+      email: p.email || null, phone: p.phone || null, based_in: p.based_in || null, social: p.social || null,
+      portfolio_link: p.portfolio_link || p.website || null, rating: p.rating || null, application_id: p.application_id || null,
+      notes: joinNotes(p.company && p.company !== name ? "Company: " + p.company : "", p.services || p.other_services ? "Offers: " + [p.services, p.other_services].filter(Boolean).join("; ") : "",
+        p.pricing_notes ? "Pricing: " + p.pricing_notes : "", p.notes) };
+    if (p.whatsapp) row.whatsapp = p.whatsapp;
+    moveRecord({ from: "suppliers", oldId: p.id, to: "crew", row: row, photo: p.photo_path, folder: "crew", back: "#/crew/", label: "freelance Crew & Staff", btn: btn, btnText: "Move to freelance Crew & Staff" });
+  }
+  function moveCrewToSupplier(p, btn) {
+    if (!confirm("Move " + p.full_name + " to the supplier list? They'll come off Crew & Staff.")) return;
+    var row = { company: p.full_name, contact_name: p.full_name, status: CREW_TO_SUP_STATUS[p.status] || "potential",
+      email: p.email || null, phone: p.phone || null, based_in: p.based_in || null, social: p.social || null,
+      portfolio_link: p.portfolio_link || null, rating: p.rating || null, application_id: p.application_id || null,
+      pricing_notes: p.day_rate || null, other_services: p.skills || null,
+      notes: joinNotes(p.role ? "Role: " + p.role : "", p.experience_years ? "Experience: " + p.experience_years : "", p.notes) };
+    if (p.whatsapp) row.whatsapp = p.whatsapp;
+    moveRecord({ from: "crew", oldId: p.id, to: "suppliers", row: row, photo: p.photo_path, folder: "suppliers", back: "#/suppliers/", label: "the supplier list", btn: btn, btnText: "Move to supplier list" });
   }
 
   function addSupplierFromApplication(x, btn) {
