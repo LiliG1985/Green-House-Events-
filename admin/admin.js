@@ -1702,6 +1702,42 @@
     dz.addEventListener("drop", function (e) { e.preventDefault(); dz.classList.remove("over"); upload(e.dataTransfer.files); });
     dz.addEventListener("click", function () { $("#slideUpload").click(); });
 
+    // Makes a hidden act from a slide: its name, bio, category and photos come off the slide,
+    // then the slide is linked to it. Photos are copied, so editing the slide later can't remove them.
+    function newActFromSlide(slideId, name) {
+      var slide, artistId, first = null;
+      return sb.from("slides").select("id,title,category,design").eq("id", slideId).single().then(must)
+        .then(function (x) {
+          slide = x; var d = x.design || {}, lab = String(x.category || "").toLowerCase();
+          var cat = CATEGORIES.filter(function (c) { return c[1].toLowerCase() === lab || c[0] === lab; })[0];
+          return sb.from("artists").insert({ name: name, slug: slugify(name) + "-" + GHDB.uuid().slice(0, 6),
+            category: cat ? cat[0] : "specialist", bio: (d.bio && String(d.bio).trim()) || null, published: false, sort_order: 999 })
+            .select("id").single().then(must);
+        })
+        .then(function (row) {
+          artistId = row.id;
+          var seen = {}, urls = ((slide.design && slide.design.photos) || []).map(function (p) { return p && p.url; })
+            .filter(function (u) { if (!u || seen[u]) return false; seen[u] = 1; return true; });
+          var chain = Promise.resolve(), n = 0;
+          urls.forEach(function (u) {
+            chain = chain.then(function () {
+              return fetch(u, { mode: "cors" }).then(function (r) { if (!r.ok) throw new Error("Couldn't copy a photo from the slide"); return r.blob(); })
+                .then(function (blob) {
+                  var dest = artistId + "/" + GHDB.uuid() + ".jpg";
+                  return uploadBlob(PHOTO_BUCKET, dest, blob).then(function () {
+                    var url = sb.storage.from(PHOTO_BUCKET).getPublicUrl(dest).data.publicUrl;
+                    if (!first) first = url;
+                    return sb.from("artist_photos").insert({ artist_id: artistId, url: url, path: dest, position: n++ }).then(must);
+                  });
+                })
+                .catch(function (e) { console.warn(e); }); // one bad photo shouldn't stop the act being made
+            });
+          });
+          return chain;
+        })
+        .then(function () { return first ? sb.from("artists").update({ cover_url: first }).eq("id", artistId).then(must) : null; })
+        .then(function () { return sb.from("slides").update({ artist_id: artistId }).eq("id", slideId).then(must); });
+    }
     // Act list for the "+ Link act" picker. Loaded once, then reused.
     var actOpts = null;
     function ensureActs() {
@@ -1742,17 +1778,13 @@
         var sel = e.target, aid = sel.value, slideId = sel.getAttribute("data-setact");
         if (!aid) return;
         if (aid === "__new") {
-          var name = prompt("Name for the new act:");
+          var sx = all.filter(function (y) { return y.id === slideId; })[0] || {};
+          var name = prompt("Name for the new act:", sx.title || "");
           if (!name || !name.trim()) { sel.value = ""; return; }
           sel.disabled = true;
-          // New acts start hidden, so they can be filled in before going live.
-          sb.from("artists").insert({ name: name.trim(), slug: slugify(name.trim()) + "-" + GHDB.uuid().slice(0, 6), category: CATEGORIES[0][0], published: false, sort_order: 0 }).select("id").single().then(must)
-            .then(function (row) {
-              actOpts = null;
-              return sb.from("slides").update({ artist_id: row.id }).eq("id", slideId).then(must);
-            })
-            .then(function () { toast("Act created and slide linked"); return load(); })
-            .catch(function (err) { sel.disabled = false; fail(err); });
+          newActFromSlide(slideId, name.trim())
+            .then(function () { actOpts = null; toast("Act created from the slide and linked. It stays hidden until you switch it on."); return load(); })
+            .catch(function (err) { sel.disabled = false; sel.value = ""; fail(err); });
           return;
         }
         sel.disabled = true;
