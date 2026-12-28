@@ -1628,7 +1628,7 @@
           '<img loading="lazy" src="' + esc(x.url) + '" alt=""><span class="tick">' + (on ? "&#10003;" : "") + "</span></button>" +
           '<div class="slide-meta"><input type="text" value="' + esc(x.title) + '" data-title="' + x.id + '" aria-label="Slide title">' +
           (x._pre ? "" : '<select data-cat="' + x.id + '">' + slideCatOptions(x.category, false) + "</select>") + videoField(x) +
-          (x._pre ? (x._sc && x._sc.supplier ? '<span class="sup-tag">' + esc(x._sc.supplier) + "</span>" + supPriceLine(x) : x.proposal_id ? '<span class="small muted">Pre-built page</span>' : '<span class="small muted">Library slide</span>') : x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<span class="small muted">No act linked</span>') +
+          (x._pre ? (x._sc && x._sc.supplier ? '<span class="sup-tag">' + esc(x._sc.supplier) + "</span>" + supPriceLine(x) : x.proposal_id ? '<span class="small muted">Pre-built page</span>' : '<span class="small muted">Library slide</span>') : x.artists ? '<a class="small artist-tag" href="#/artists/' + x.artist_id + '">' + esc(x.artists.name) + "</a>" : '<button type="button" class="linkbtn" data-linkact="' + x.id + '" title="Attach this slide to an act">+ Link act</button>') +
           '<a class="linkbtn" href="#/slides/edit/' + x.id + '">Edit</a>' + (x._pre ? "" : '<button type="button" class="linkbtn del" data-del="' + x.id + '" title="Delete slide">Delete</button>') + "</div></div>";
       }).join("") : '<p class="muted center">No slides yet. Upload your proposal slides to get started.</p>';
       drawSel();
@@ -1702,10 +1702,31 @@
     dz.addEventListener("drop", function (e) { e.preventDefault(); dz.classList.remove("over"); upload(e.dataTransfer.files); });
     dz.addEventListener("click", function () { $("#slideUpload").click(); });
 
+    // Act list for the "+ Link act" picker. Loaded once, then reused.
+    var actOpts = null;
+    function ensureActs() {
+      if (actOpts) return Promise.resolve(actOpts);
+      return sb.from("artists").select("id,name").order("name").range(0, 4999).then(function (r) {
+        if (r.error) throw r.error;
+        actOpts = '<option value="">Choose an act&hellip;</option>' +
+          '<option value="__new">+ Create new act&hellip;</option>' +
+          (r.data || []).map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + "</option>"; }).join("");
+        return actOpts;
+      });
+    }
     var grid = $("#slideGrid");
     grid.addEventListener("click", function (e) {
       var pick = e.target.closest("[data-pick]");
       if (pick) { var id = pick.getAttribute("data-pick"); if (slideState.selected[id]) delete slideState.selected[id]; else slideState.selected[id] = Date.now() + Math.random(); draw(); return; }
+      var la = e.target.closest("[data-linkact]");
+      if (la) {
+        var lid = la.getAttribute("data-linkact");
+        la.disabled = true; la.textContent = "Loading\u2026";
+        ensureActs().then(function (opts) {
+          la.outerHTML = '<select data-setact="' + lid + '" aria-label="Link this slide to an act">' + opts + "</select>";
+        }).catch(function (err) { la.disabled = false; la.textContent = "+ Link act"; fail(err); });
+        return;
+      }
       var del = e.target.closest("[data-del]");
       if (del) {
         var sid = del.getAttribute("data-del"), x = all.filter(function (y) { return y.id === sid; })[0];
@@ -1717,6 +1738,29 @@
     });
     grid.addEventListener("change", function (e) {
       if (e.target.hasAttribute("data-video")) { saveVideo(e.target, all); return; }
+      if (e.target.hasAttribute("data-setact")) {
+        var sel = e.target, aid = sel.value, slideId = sel.getAttribute("data-setact");
+        if (!aid) return;
+        if (aid === "__new") {
+          var name = prompt("Name for the new act:");
+          if (!name || !name.trim()) { sel.value = ""; return; }
+          sel.disabled = true;
+          // New acts start hidden, so they can be filled in before going live.
+          sb.from("artists").insert({ name: name.trim(), slug: slugify(name.trim()) + "-" + GHDB.uuid().slice(0, 6), category: CATEGORIES[0][0], published: false, sort_order: 0 }).select("id").single().then(must)
+            .then(function (row) {
+              actOpts = null;
+              return sb.from("slides").update({ artist_id: row.id }).eq("id", slideId).then(must);
+            })
+            .then(function () { toast("Act created and slide linked"); return load(); })
+            .catch(function (err) { sel.disabled = false; fail(err); });
+          return;
+        }
+        sel.disabled = true;
+        sb.from("slides").update({ artist_id: aid }).eq("id", slideId).then(must)
+          .then(function () { toast("Slide linked to act"); return load(); })
+          .catch(function (err) { sel.disabled = false; fail(err); });
+        return;
+      }
       var t = e.target, id = t.getAttribute("data-title") || t.getAttribute("data-cat");
       if (!id) return;
       var patch = t.hasAttribute("data-title") ? { title: t.value.trim() || "Slide" } : { category: t.value || null };
